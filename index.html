@@ -44,7 +44,7 @@
       background: #1a2130; border: 1px solid var(--border); padding: 4px 10px;
       border-radius: 999px; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; color: #e2e8f0;
     }
-    .target-strip { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+   .target-strip { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
     .price-block .label { font-size: 11px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
     .price-block .val { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; margin-top: 2px; }
     .delta-tag { font-size: 12px; font-weight: 700; }
@@ -151,9 +151,10 @@
   const canvas = document.getElementById("chart");
   const ctx = canvas.getContext("2d");
 
+  const KRAKEN_REST = ["https:", "", "https://kraken.com", "0", "public", "OHLC"].join("/");
+  const BINANCE_US = ["https:", "", "api.binance.us", "api", "v3", "klines"].join("/");
   const CB_REST = ["https:", "", "https://coinbase.com", "products"].join("/");
-  const CC_REST = ["https:", "", "https://cryptocompare.com", "data", "v2"].join("/");
-  const WS_URL = ["wss:", "", "https://coinbase.com"].join("/");
+  const KRAKEN_WS = ["wss:", "", "https://kraken.com"].join("/");
 
   let pair = "BTC-USD";
   let granularity = 300;
@@ -189,21 +190,23 @@
   window.addEventListener("resize", resize);
 
   async function loadCandles() {
-    document.getElementById("signalBadge").textContent = "SYNCING...";
+    const badge = document.getElementById("signalBadge");
+    badge.textContent = "FETCHING...";
     let loaded = false;
 
     try {
-      const res = await fetch(`${CB_REST}/${pair}/candles?granularity=${granularity}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 2) {
-          candles = data.slice(0, 140).reverse().map(c => {
-            const isUp = c[4] >= c[3];
-            const ratio = isUp ? 0.62 : 0.38;
-            return {
-              time: c[0], low: c[1], high: c[2], open: c[3], close: c[4], volume: c[5],
-              buyVol: c[5] * ratio, sellVol: c[5] * (1 - ratio)
-            };
+      const kPair = pair === "BTC-USD" ? "XBTUSD" : "ETHUSD";
+      const kInt = Math.max(1, Math.floor(granularity / 60));
+      const res = await fetch(`${KRAKEN_REST}?pair=${kPair}&interval=${kInt}`);
+      const json = await res.json();
+      if (json && json.result) {
+        const key = Object.keys(json.result).find(k => k !== "last");
+        const rows = json.result[key];
+        if (Array.isArray(rows) && rows.length > 2) {
+          candles = rows.slice(-140).map(c => {
+            const open = parseFloat(c[1]), high = parseFloat(c[2]), low = parseFloat(c[3]), close = parseFloat(c[4]), vol = parseFloat(c[6]) || 1;
+            const ratio = close >= open ? 0.62 : 0.38;
+            return { time: c[0], open, high, low, close, volume: vol, buyVol: vol * ratio, sellVol: vol * (1 - ratio) };
           });
           loaded = true;
         }
@@ -212,20 +215,29 @@
 
     if (!loaded) {
       try {
-        const fsym = pair.split("-")[0];
-        const ep = granularity >= 86400 ? "histoday" : (granularity >= 3600 ? "histohour" : "histominute");
-        const agg = granularity === 900 ? 15 : (granularity === 300 ? 5 : 1);
-        const res = await fetch(`${CC_REST}/${ep}?fsym=${fsym}&tsym=USD&limit=140&aggregate=${agg}`);
-        const json = await res.json();
-        if (json && json.Data && Array.isArray(json.Data.Data)) {
-          candles = json.Data.Data.map(c => {
-            const isUp = c.close >= c.open;
-            const vol = c.volumefrom || 1;
-            const ratio = isUp ? 0.62 : 0.38;
-            return {
-              time: c.time, low: c.low, high: c.high, open: c.open, close: c.close, volume: vol,
-              buyVol: vol * ratio, sellVol: vol * (1 - ratio)
-            };
+        const bSym = pair === "BTC-USD" ? "BTCUSD" : "ETHUSD";
+        const bMap = { 300: "5m", 900: "15m", 3600: "1h", 86400: "1d" };
+        const res = await fetch(`${BINANCE_US}?symbol=${bSym}&interval=${bMap[granularity] || "5m"}&limit=140`);
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 2) {
+          candles = rows.map(c => {
+            const open = parseFloat(c[1]), high = parseFloat(c[2]), low = parseFloat(c[3]), close = parseFloat(c[4]), vol = parseFloat(c[5]) || 1;
+            const ratio = close >= open ? 0.62 : 0.38;
+            return { time: Math.floor(c[0] / 1000), open, high, low, close, volume: vol, buyVol: vol * ratio, sellVol: vol * (1 - ratio) };
+          });
+          loaded = true;
+        }
+      } catch (e) {}
+    }
+
+    if (!loaded) {
+      try {
+        const res = await fetch(`${CB_REST}/${pair}/candles?granularity=${granularity}`);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 2) {
+          candles = data.slice(0, 140).reverse().map(c => {
+            const ratio = c[4] >= c[3] ? 0.62 : 0.38;
+            return { time: c[0], low: c[1], high: c[2], open: c[3], close: c[4], volume: c[5], buyVol: c[5] * ratio, sellVol: c[5] * (1 - ratio) };
           });
           loaded = true;
         }
@@ -238,51 +250,56 @@
       targetPrice = last.open;
       updateHeader();
       draw();
+    } else {
+      badge.textContent = "WAIT TICK...";
     }
   }
 
   function connectWS() {
     if (ws) ws.close();
-    ws = new WebSocket(WS_URL);
+    ws = new WebSocket(KRAKEN_WS);
     ws.onopen = () => {
-      ws.send(JSON.stringify({ type: "subscribe", product_ids: [pair], channels: ["ticker"] }));
+      const kPair = pair === "BTC-USD" ? "XBT/USD" : "ETH/USD";
+      ws.send(JSON.stringify({ event: "subscribe", pair: [kPair], subscription: { name: "trade" } }));
     };
     ws.onmessage = (evt) => {
       const msg = JSON.parse(evt.data);
-      if (msg.type === "ticker" && msg.price) {
-        const price = parseFloat(msg.price);
-        const side = msg.side || (price >= currentPrice ? "buy" : "sell");
-        const size = parseFloat(msg.last_size || 0.05);
+      if (Array.isArray(msg) && Array.isArray(msg[1])) {
+        for (const t of msg[1]) {
+          const price = parseFloat(t[0]);
+          const size = parseFloat(t[1]) || 0.01;
+          const side = t[3] === "b" ? "buy" : "sell";
 
-        currentPrice = price;
-        recentTrades.push({ side, size });
-        if (recentTrades.length > 80) recentTrades.shift();
+          currentPrice = price;
+          recentTrades.push({ side, size });
+          if (recentTrades.length > 80) recentTrades.shift();
 
-        const nowSec = Math.floor(Date.now() / 1000);
-        const bucket = Math.floor(nowSec / granularity) * granularity;
+          const nowSec = Math.floor(Date.now() / 1000);
+          const bucket = Math.floor(nowSec / granularity) * granularity;
 
-        if (candles.length === 0) {
-          candles.push({
-            time: bucket, open: price, high: price, low: price, close: price,
-            volume: size, buyVol: side === "buy" ? size : 0, sellVol: side === "sell" ? size : 0
-          });
-          targetPrice = price;
-        } else {
-          const last = candles[candles.length - 1];
-          if (bucket > last.time) {
+          if (candles.length === 0) {
             candles.push({
               time: bucket, open: price, high: price, low: price, close: price,
               volume: size, buyVol: side === "buy" ? size : 0, sellVol: side === "sell" ? size : 0
             });
             targetPrice = price;
           } else {
-            last.close = price;
-            if (price > last.high) last.high = price;
-            if (price < last.low) last.low = price;
-            last.volume += size;
-            if (side === "buy") last.buyVol += size;
-            else last.sellVol += size;
-            targetPrice = last.open;
+            const last = candles[candles.length - 1];
+            if (bucket > last.time) {
+              candles.push({
+                time: bucket, open: price, high: price, low: price, close: price,
+                volume: size, buyVol: side === "buy" ? size : 0, sellVol: side === "sell" ? size : 0
+              });
+              targetPrice = price;
+            } else {
+              last.close = price;
+              if (price > last.high) last.high = price;
+              if (price < last.low) last.low = price;
+              last.volume += size;
+              if (side === "buy") last.buyVol += size;
+              else last.sellVol += size;
+              targetPrice = last.open;
+            }
           }
         }
         updatePressureUI();
@@ -292,7 +309,7 @@
     };
     ws.onclose = () => setTimeout(connectWS, 2500);
   }
-  function updatePressureUI() {
+ function updatePressureUI() {
     let buy = 0, sell = 0;
     for (const t of recentTrades) {
       if (t.side === "buy") buy += t.size;
