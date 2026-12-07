@@ -1,884 +1,491 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<link rel="apple-touch-icon" href="IMG_5493.jpeg" />
-  <meta name="apple-mobile-web-app-title" content="PulseBTC" />
-<title>PulseBTC / ETH</title>
-<style>
-  :root {
-    --bg: #0b0e14;
-    --card: #131822;
-    --border: #222a3a;
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-    --green: #10b981;
-    --red: #ef4444;
-    --blue: #3b82f6;
-    --purple: #8b5cf6;
-    --yellow: #facc15;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  html, body {
-    height: 100%;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-    overflow: hidden;
-  }
-  .app {
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
-    padding: max(54px, calc(env(safe-area-inset-top) + 12px)) 10px max(18px, calc(env(safe-area-inset-bottom) + 8px)) 10px;
-    gap: 7px;
-  }
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-    flex-wrap: nowrap;
-  }
-  .subbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .pill-group {
-    display: flex;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 2px;
-    gap: 1px;
-  }
-  .btn {
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 700;
-    padding: 6px 8px;
-    border-radius: 7px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    white-space: nowrap;
-  }
-  .btn.active-btc { background: #f59e0b; color: #0b0e14; }
-  .btn.active-eth { background: var(--purple); color: #fff; }
-  .btn.active-tf { background: var(--blue); color: #fff; }
-  .btn.active-style { background: #334155; color: #fff; }
-  .btn-lines {
-    background: var(--card);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 700;
-    padding: 6px 10px;
-    border-radius: 10px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .btn-lines.on {
-    border-color: rgba(16, 185, 129, 0.5);
-    color: var(--green);
-    background: rgba(16, 185, 129, 0.12);
-  }
-  .banner {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 9px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .banner-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .price-wrap {
-    display: flex;
-    align-items: baseline;
-    gap: 7px;
-  }
-  .coin-label {
-    font-size: 12px;
-    font-weight: 800;
-    color: var(--muted);
-  }
-  .live-price {
-    font-size: 19px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-    font-variant-numeric: tabular-nums;
-  }
-  .live-dot {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--green);
-  }
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--green);
-    box-shadow: 0 0 8px var(--green);
-    animation: pulse 1.6s infinite;
-  }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
-  }
-  .pred-line {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.2px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
-  }
-  .above { color: var(--green); }
-  .below { color: var(--red); }
-  .bounce-tag {
-    color: var(--yellow);
-    font-weight: 700;
-  }
-  .chart-wrap {
-    flex: 1;
-    min-height: 0;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    position: relative;
-    overflow: hidden;
-    touch-action: none;
-  }
-  canvas {
-    width: 100%;
-    height: 100%;
-    display: block;
-    touch-action: none;
-  }
-  .status-msg {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    color: var(--muted);
-    pointer-events: none;
-  }
-  .zoom-controls {
-    position: absolute;
-    left: 10px;
-    bottom: 10px;
-    display: flex;
-    gap: 5px;
-    z-index: 5;
-  }
-  .z-btn {
-    background: rgba(19, 24, 34, 0.88);
-    border: 1px solid var(--border);
-    color: var(--text);
-    font-size: 13px;
-    font-weight: 800;
-    padding: 5px 10px;
-    border-radius: 8px;
-    cursor: pointer;
-  }
-  .z-btn.reset {
-    font-size: 11px;
-    color: var(--blue);
-  }
-  .footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 9px 11px;
-    font-size: 11px;
-    font-weight: 700;
-    gap: 6px;
-  }
-  .legend {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    white-space: nowrap;
-  }
-  .leg-long { color: var(--green); }
-  .leg-short { color: var(--red); }
-  .prob-box {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    background: rgba(255, 255, 255, 0.04);
-    padding: 3px 7px;
-    border-radius: 7px;
-  }
-  .prob-up { color: var(--green); }
-  .prob-dn { color: var(--red); }
-  .timer {
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
-    white-space: nowrap;
-  }
-  .timer span {
-    color: var(--muted);
-    font-weight: 600;
-    margin-right: 3px;
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PulseBTC / ETH</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #131822;
+      --border: #1e2636;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --green: #10b981;
+      --red: #ef4444;
+      --orange: #f59e0b;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .header { padding: 10px 14px 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .pair-switch { display: flex; gap: 6px; }
+    .pill-btn {
+      background: #1a2130; color: var(--muted); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pill-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .timer-badge {
+      background: #1a2130; border: 1px solid var(--border); padding: 4px 10px;
+      border-radius: 999px; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; color: #e2e8f0;
+    }
+    .target-strip { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+    .price-block .label { font-size: 11px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .price-block .val { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; margin-top: 2px; }
+    .delta-tag { font-size: 12px; font-weight: 700; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .pressure-wrap { padding: 7px 14px; background: #0f131c; border-bottom: 1px solid var(--border); display: none; }
+    .pressure-wrap.visible { display: block; }
+    .pressure-labels { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 4px; }
+    .pressure-bar { height: 7px; width: 100%; background: var(--red); border-radius: 999px; overflow: hidden; display: flex; }
+    .pressure-fill-buy { height: 100%; background: var(--green); width: 50%; transition: width 0.25s ease; }
+    .toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 10px; background: var(--panel); border-bottom: 1px solid var(--border); gap: 6px; overflow-x: auto;
+    }
+    .btn-group { display: flex; gap: 4px; }
+    .ctrl-btn {
+      background: #1a2130; color: #94a3b8; border: 1px solid var(--border);
+      padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer;
+    }
+    .ctrl-btn.active { background: #263147; color: #fff; border-color: #3b82f6; }
+    .ctrl-btn.on { background: rgba(16, 185, 129, 0.16); color: var(--green); border-color: rgba(16, 185, 129, 0.45); }
+    .chart-container { flex: 1; position: relative; width: 100%; touch-action: none; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .live-reset {
+      position: absolute; bottom: 14px; left: 14px; background: rgba(30, 41, 59, 0.9);
+      color: #fff; border: 1px solid #334155; padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; display: none;
+    }
+    .footer {
+      padding: 8px 14px; background: var(--panel); border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700;
+    }
+    .prob-pills { display: flex; gap: 8px; }
+    .prob-up { background: rgba(16,185,129,0.15); color: var(--green); padding: 4px 10px; border-radius: 6px; }
+    .prob-down { background: rgba(239,68,68,0.15); color: var(--red); padding: 4px 10px; border-radius: 6px; }
+  </style>
 </head>
 <body>
-<div class="app">
-  <div class="topbar">
-    <div class="pill-group">
-      <button id="btn-btc" class="btn active-btc" onclick="setCoin('BTC')">BTC</button>
-      <button id="btn-eth" class="btn" onclick="setCoin('ETH')">ETH</button>
-    </div>
-
-    <div class="pill-group">
-      <button id="tf-1" class="btn active-tf" onclick="setTF(1)">1m</button>
-      <button id="tf-5" class="btn" onclick="setTF(5)">5m</button>
-      <button id="tf-15" class="btn" onclick="setTF(15)">15m</button>
-      <button id="tf-60" class="btn" onclick="setTF(60)">1h</button>
-      <button id="tf-1440" class="btn" onclick="setTF(1440)">24h</button>
-    </div>
-  </div>
-
-  <div class="subbar">
-    <div class="pill-group">
-      <button id="st-candles" class="btn active-style" onclick="setChartStyle('candles')">Candles</button>
-      <button id="st-line" class="btn" onclick="setChartStyle('line')">Line</button>
-      <button id="st-poly" class="btn" onclick="setChartStyle('poly')">Poly</button>
-    </div>
-
-    <button id="btn-lines" class="btn-lines on" onclick="toggleLines()">Lines: ON</button>
-  </div>
-
-  <div class="banner">
-    <div class="banner-top">
-      <div class="price-wrap">
-        <span id="coin-label" class="coin-label">BTC/USD</span>
-        <span id="live-price" class="live-price">Loading...</span>
+  <div class="header">
+    <div class="top-row">
+      <div class="pair-switch">
+        <button class="pill-btn active" data-pair="BTC-USD">BTC</button>
+        <button class="pill-btn" data-pair="ETH-USD">ETH</button>
       </div>
-      <div class="live-dot"><span class="dot"></span>LIVE</div>
+      <div id="signalBadge" class="pill-btn" style="pointer-events:none;">LOADING</div>
+      <div id="countdown" class="timer-badge">00:00</div>
     </div>
-    <div id="pred-line" class="pred-line">Analyzing trend &amp; bounce levels...</div>
+    <div class="target-strip">
+      <div class="price-block">
+        <div class="label">TARGET (<span id="tfLabel">5M</span> OPEN)</div>
+        <div id="targetPriceEl" class="val">$--,--.--</div>
+      </div>
+      <div class="price-block" style="text-align:right;">
+        <div class="label" style="justify-content:flex-end;">
+          CURRENT <span id="deltaEl" class="delta-tag up">▲ $0.00</span>
+        </div>
+        <div id="currentPriceEl" class="val up">$--,--.--</div>
+      </div>
+    </div>
   </div>
 
-  <div class="chart-wrap">
-    <canvas id="chart"></canvas>
-    <div id="status-msg" class="status-msg">Fetching live market candles...</div>
-    <div class="zoom-controls">
-      <button class="z-btn" onclick="zoomBy(-6)">+</button>
-      <button class="z-btn" onclick="zoomBy(6)">−</button>
-      <button id="btn-reset" class="z-btn reset" style="display:none" onclick="resetView()">Live</button>
+  <div id="pressureWrap" class="pressure-wrap visible">
+    <div class="pressure-labels">
+      <span id="buyPctEl" class="up">BUY 50%</span>
+      <span style="color:var(--muted);">LIVE ORDER FLOW</span>
+      <span id="sellPctEl" class="down">SELL 50%</span>
     </div>
+    <div class="pressure-bar">
+      <div id="buyBarFill" class="pressure-fill-buy"></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="btn-group" id="tfGroup">
+      <button class="ctrl-btn active" data-tf="300" data-label="5M">5m</button>
+      <button class="ctrl-btn" data-tf="900" data-label="15M">15m</button>
+      <button class="ctrl-btn" data-tf="3600" data-label="1H">1h</button>
+      <button class="ctrl-btn" data-tf="86400" data-label="24H">24h</button>
+    </div>
+    <div class="btn-group" id="modeGroup">
+      <button class="ctrl-btn" data-mode="candles">Candles</button>
+      <button class="ctrl-btn active" data-mode="poly">Poly</button>
+      <button class="ctrl-btn" data-mode="line">Line</button>
+    </div>
+    <div class="btn-group">
+      <button id="togglePressure" class="ctrl-btn on">Pressure: ON</button>
+      <button id="toggleLines" class="ctrl-btn on">Lines: ON</button>
+    </div>
+  </div>
+
+  <div class="chart-container" id="chartWrap">
+    <canvas id="chart"></canvas>
+    <button id="liveBtn" class="live-reset">Reset View</button>
   </div>
 
   <div class="footer">
-    <div class="legend">
-      <span class="leg-long">▲ LONG</span>
-      <span class="leg-short">▼ SHORT</span>
+    <span style="color:var(--muted);">EST. OUTCOME</span>
+    <div class="prob-pills">
+      <span id="upProb" class="prob-up">UP 50%</span>
+      <span id="downProb" class="prob-down">DOWN 50%</span>
     </div>
-    <div class="prob-box">
-      <span id="prob-up" class="prob-up">UP 50%</span>
-      <span>•</span>
-      <span id="prob-dn" class="prob-dn">DOWN 50%</span>
-    </div>
-    <div class="timer"><span>Left:</span><strong id="countdown">--:--</strong></div>
   </div>
-</div>
-
 <script>
-  const state = {
-    coin: 'BTC',
-    tf: 1,
-    chartStyle: 'candles',
-    showLines: true,
-    candles: [],
-    lastPrice: null,
-    visibleCount: 24,
-    panOffset: 0,
-    countdownText: '--:--'
-  };
+(() => {
+  const canvas = document.getElementById("chart");
+  const ctx = canvas.getContext("2d");
 
-  const PAIRS = {
-    BTC: 'BTC-USD',
-    ETH: 'ETH-USD'
-  };
+  const REST_BASE = ["https:", "", "https://coinbase.com", "products"].join("/");
+  const WS_URL = ["wss:", "", "https://coinbase.com"].join("/");
 
-  const CB_REST_HOST = 'api.exchange.' + 'coinbase.com';
-  const CB_WS_HOST = 'ws-feed.exchange.' + 'coinbase.com';
+  let pair = "BTC-USD";
+  let granularity = 300;
+  let tfLabel = "5M";
+  let chartMode = "poly";
+  let showLines = true;
+  let showPressure = true;
 
-  const canvas = document.getElementById('chart');
-  const ctx = canvas.getContext('2d');
+  let candles = [];
+  let currentPrice = 0;
+  let targetPrice = 0;
   let ws = null;
+  let recentTrades = [];
 
-  function formatPrice(val) {
-    if (val == null || isNaN(val)) return '--';
-    return '$' + Number(val).toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-  }
+  let visibleCount = 45;
+  let panOffset = 0;
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragStartOffset = 0;
+  let pinchStartDist = 0;
+  let pinchStartCount = 45;
 
-  function setCoin(c) {
-    state.coin = c;
-    state.candles = [];
-    state.lastPrice = null;
-    state.panOffset = 0;
-    updateResetBtn();
-    document.getElementById('btn-btc').className = 'btn' + (c === 'BTC' ? ' active-btc' : '');
-    document.getElementById('btn-eth').className = 'btn' + (c === 'ETH' ? ' active-eth' : '');
-    document.getElementById('coin-label').textContent = c + '/USD';
-    document.getElementById('live-price').textContent = 'Loading...';
-    document.getElementById('status-msg').style.display = 'flex';
-    fetchCandles();
-    connectWS();
-  }
+  const fmt = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  function setTF(tf) {
-    state.tf = tf;
-    state.panOffset = 0;
-    updateResetBtn();
-    [1, 5, 15, 60, 1440].forEach(t => {
-      document.getElementById('tf-' + t).className = 'btn' + (t === tf ? ' active-tf' : '');
-    });
-    document.getElementById('status-msg').style.display = 'flex';
-    fetchCandles();
-  }
-
-  function setChartStyle(style) {
-    state.chartStyle = style;
-    ['candles', 'line', 'poly'].forEach(s => {
-      document.getElementById('st-' + s).className = 'btn' + (s === style ? ' active-style' : '');
-    });
-    drawChart();
-  }
-
-  function toggleLines() {
-    state.showLines = !state.showLines;
-    const btn = document.getElementById('btn-lines');
-    btn.textContent = state.showLines ? 'Lines: ON' : 'Lines: OFF';
-    btn.className = 'btn-lines' + (state.showLines ? ' on' : '');
-    drawChart();
-  }
-
-  function zoomBy(delta) {
-    const maxLen = Math.max(24, state.candles.length);
-    state.visibleCount = Math.max(10, Math.min(maxLen, state.visibleCount + delta));
-    clampPan();
-    drawChart();
-  }
-
-  function resetView() {
-    state.visibleCount = 24;
-    state.panOffset = 0;
-    updateResetBtn();
-    drawChart();
-  }
-
-  function clampPan() {
-    const maxPan = Math.max(0, state.candles.length - state.visibleCount);
-    state.panOffset = Math.max(0, Math.min(maxPan, Math.round(state.panOffset)));
-    updateResetBtn();
-  }
-
-  function updateResetBtn() {
-    const btn = document.getElementById('btn-reset');
-    btn.style.display = (state.panOffset > 0 || state.visibleCount !== 24) ? 'inline-block' : 'none';
-  }
-
-  async function fetchCandles() {
-    try {
-      const pair = PAIRS[state.coin];
-      const gran = state.tf * 60;
-      const url = 'https://' + CB_REST_HOST + '/products/' + pair + '/candles?granularity=' + gran;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-
-      const raw = data.slice(0, 100).reverse();
-      state.candles = raw.map(r => ({
-        time: Number(r[0]),
-        low: parseFloat(r[1]),
-        high: parseFloat(r[2]),
-        open: parseFloat(r[3]),
-        close: parseFloat(r[4])
-      }));
-
-      if (state.candles.length) {
-        const latest = state.candles[state.candles.length - 1].close;
-        if (!state.lastPrice) state.lastPrice = latest;
-        document.getElementById('live-price').textContent = formatPrice(state.lastPrice);
-        document.getElementById('status-msg').style.display = 'none';
-        clampPan();
-        updateAnalysis();
-        drawChart();
-      }
-    } catch (e) {
-      document.getElementById('status-msg').style.display = 'flex';
-      document.getElementById('status-msg').textContent = 'Error: ' + (e && e.message ? e.message : String(e));
-    }
-  }
-
-  function connectWS() {
-    if (ws) {
-      try { ws.close(); } catch (_) {}
-    }
-    ws = new WebSocket('wss://' + CB_WS_HOST);
-    ws.onopen = () => {
-      ws.send(JSON.stringify({
-        type: 'subscribe',
-        product_ids: [PAIRS[state.coin]],
-        channels: ['ticker']
-      }));
-    };
-    ws.onmessage = (evt) => {
-      try {
-        const msg = JSON.parse(evt.data);
-        if (msg.type === 'ticker' && msg.product_id === PAIRS[state.coin] && msg.price) {
-          const price = parseFloat(msg.price);
-          if (!isNaN(price)) {
-            state.lastPrice = price;
-            document.getElementById('live-price').textContent = formatPrice(price);
-            if (state.candles.length) {
-              const last = state.candles[state.candles.length - 1];
-              last.close = price;
-              if (price > last.high) last.high = price;
-              if (price < last.low) last.low = price;
-              updateAnalysis();
-              drawChart();
-            }
-          }
-        }
-      } catch (_) {}
-    };
-    ws.onclose = () => {
-      setTimeout(connectWS, 3000);
-    };
-  }
-  function computeIndicators(candles) {
-    const closes = candles.map(c => c.close);
-    const k = 2 / (9 + 1);
-    const ema = [];
-    closes.forEach((p, i) => {
-      if (i === 0) ema.push(p);
-      else ema.push(p * k + ema[i - 1] * (1 - k));
-    });
-
-    const lookback = candles.slice(-24);
-    const support = Math.min(...lookback.map(c => c.low));
-    const resistance = Math.max(...lookback.map(c => c.high));
-
-    const current = closes[closes.length - 1];
-    const lastEma = ema[ema.length - 1];
-    const prevEma = ema[ema.length - 2] || lastEma;
-    const slope = lastEma - prevEma;
-
-    const range = Math.max(resistance - support, current * 0.0008);
-    const bullish = current >= lastEma && slope >= 0;
-    const target = bullish
-      ? current + range * 0.35
-      : current - range * 0.35;
-
-    const distSup = Math.abs(current - support) / range;
-    const distRes = Math.abs(resistance - current) / range;
-    let bounceStatus = bullish ? 'LIQUIDITY TARGET UP' : 'LIQUIDITY TARGET DOWN';
-    if (distSup <= 0.18) bounceStatus = 'SUPPORT BOUNCE';
-    else if (distRes <= 0.18) bounceStatus = 'RESISTANCE REJECTION';
-
-    const recent = candles.slice(-6);
-    const greenCount = recent.filter(c => c.close >= c.open).length;
-    const emaDiffNorm = Math.max(-1, Math.min(1, (current - lastEma) / (range * 0.35)));
-    const slopeNorm = Math.max(-1, Math.min(1, slope / (range * 0.08)));
-    const candleBias = (greenCount / recent.length) - 0.5;
-    let upProb = Math.round(50 + emaDiffNorm * 16 + slopeNorm * 12 + candleBias * 14);
-    upProb = Math.max(15, Math.min(85, upProb));
-    const downProb = 100 - upProb;
-
-    return { ema, support, resistance, target, bullish, bounceStatus, upProb, downProb };
-  }
-
-  function updateAnalysis() {
-    if (state.candles.length < 5) return;
-    const { target, bullish, bounceStatus, upProb, downProb } = computeIndicators(state.candles);
-    const dirClass = bullish ? 'above' : 'below';
-    const dirWord = bullish ? 'ABOVE' : 'BELOW';
-    document.getElementById('pred-line').innerHTML =
-      `<span>${state.coin} PREDICTION:</span> ` +
-      `<span class="${dirClass}">${dirWord} ${formatPrice(target)}</span> ` +
-      `<span>•</span> <span class="bounce-tag">${bounceStatus}</span>`;
-
-    document.getElementById('prob-up').textContent = `UP ${upProb}%`;
-    document.getElementById('prob-dn').textContent = `DOWN ${downProb}%`;
-  }
-
-  function drawChart() {
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
     canvas.width = rect.width * dpr;
     canvas.height = rect.height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+  window.addEventListener("resize", resize);
 
-    const W = rect.width;
-    const H = rect.height;
-    ctx.clearRect(0, 0, W, H);
+  async function loadCandles() {
+    try {
+      const url = `${REST_BASE}/${pair}/candles?granularity=${granularity}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!Array.isArray(data)) return;
 
-    const allCandles = state.candles;
-    if (!allCandles.length) return;
+      candles = data.slice(0, 140).reverse().map(c => {
+        const isUp = c[4] >= c[3];
+        const ratio = isUp ? 0.62 : 0.38;
+        return {
+          time: c[0], low: c[1], high: c[2], open: c[3], close: c[4], volume: c[5],
+          buyVol: c[5] * ratio, sellVol: c[5] * (1 - ratio)
+        };
+      });
 
-    const { ema, support, resistance, target, bullish } = computeIndicators(allCandles);
-
-    const endIdx = Math.max(1, allCandles.length - state.panOffset);
-    const startIdx = Math.max(0, endIdx - state.visibleCount);
-    const candles = allCandles.slice(startIdx, endIdx);
-    const visEma = ema.slice(startIdx, endIdx);
-
-    const axisW = 74;
-    const plotW = W - axisW;
-    const padTop = 26;
-    const padBottom = 26;
-    const padLeft = 8;
-
-    let minP = Math.min(...candles.map(c => c.low));
-    let maxP = Math.max(...candles.map(c => c.high));
-    if (state.showLines && state.panOffset === 0) {
-      minP = Math.min(minP, target);
-      maxP = Math.max(maxP, target);
-    }
-    const padRange = (maxP - minP) * 0.14 || 1;
-    minP -= padRange;
-    maxP += padRange;
-
-    const yOf = (price) => padTop + ((maxP - price) / (maxP - minP)) * (H - padTop - padBottom);
-    const slotCount = candles.length + (state.panOffset === 0 ? 3 : 0);
-    const stepX = (plotW - padLeft) / slotCount;
-    const candleW = Math.max(3, stepX * 0.65);
-
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(plotW, 0);
-    ctx.lineTo(plotW, H);
-    ctx.stroke();
-
-    ctx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = '#94a3b8';
-    ctx.textAlign = 'left';
-    for (let i = 0; i <= 5; i++) {
-      const pVal = maxP - ((maxP - minP) / 5) * i;
-      const gy = yOf(pVal);
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
-      ctx.beginPath();
-      ctx.moveTo(padLeft, gy);
-      ctx.lineTo(plotW, gy);
-      ctx.stroke();
-      ctx.fillText(formatPrice(pVal), plotW + 6, gy + 3);
-    }
-
-    if (state.showLines) {
-      const zoneColor = bullish ? '16, 185, 129' : '239, 68, 68';
-      const hexColor = bullish ? '#10b981' : '#ef4444';
-      const yT = yOf(target);
-      const boxH = 18;
-      const boxTop = yT - boxH / 2;
-
-      ctx.fillStyle = `rgba(${zoneColor}, 0.18)`;
-      ctx.fillRect(padLeft, boxTop, plotW - padLeft, boxH);
-      ctx.strokeStyle = `rgba(${zoneColor}, 0.75)`;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(padLeft, boxTop, plotW - padLeft, boxH);
-
-      ctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
-      ctx.fillStyle = hexColor;
-      ctx.textAlign = 'right';
-      ctx.fillText(`TARGET ZONE ${formatPrice(target)}`, plotW - 8, boxTop - 4);
-
-      if (support >= minP && support <= maxP) {
-        drawDashLine(yOf(support), '#10b981', `SUPPORT BOUNCE ${formatPrice(support)}`, plotW, 'below');
+      if (candles.length > 0) {
+        const last = candles[candles.length - 1];
+        currentPrice = last.close;
+        targetPrice = last.open;
       }
-      if (resistance >= minP && resistance <= maxP) {
-        drawDashLine(yOf(resistance), '#ef4444', `RESISTANCE ${formatPrice(resistance)}`, plotW, 'above');
-      }
-    }
-    let lastX = 0;
-    let lastY = 0;
-    const pts = candles.map((c, i) => ({
-      x: padLeft + i * stepX + stepX / 2,
-      y: yOf(c.close),
-      c
-    }));
+      updateHeader();
+      draw();
+    } catch (e) { console.error(e); }
+  }
 
-    if (pts.length) {
-      lastX = pts[pts.length - 1].x;
-      lastY = pts[pts.length - 1].y;
-    }
+  function connectWS() {
+    if (ws) ws.close();
+    ws = new WebSocket(WS_URL);
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "subscribe", product_ids: [pair], channels: ["ticker", "matches"] }));
+    };
+    ws.onmessage = (evt) => {
+      const msg = JSON.parse(evt.data);
+      if (msg.type === "ticker" && msg.price) {
+        const price = parseFloat(msg.price);
+        const side = msg.side || "buy";
+        const size = parseFloat(msg.last_size || 0.01);
 
-    if (state.chartStyle === 'candles') {
-      candles.forEach((c, i) => {
-        const x = pts[i].x;
-        const isUp = c.close >= c.open;
-        const color = isUp ? '#10b981' : '#ef4444';
+        currentPrice = price;
+        recentTrades.push({ side, size });
+        if (recentTrades.length > 80) recentTrades.shift();
 
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(x, yOf(c.high));
-        ctx.lineTo(x, yOf(c.low));
-        ctx.stroke();
+        const nowSec = Math.floor(Date.now() / 1000);
+        const bucket = Math.floor(nowSec / granularity) * granularity;
 
-        const top = yOf(Math.max(c.open, c.close));
-        const bot = yOf(Math.min(c.open, c.close));
-        const bodyH = Math.max(2, bot - top);
-        ctx.fillStyle = color;
-        ctx.fillRect(x - candleW / 2, top, candleW, bodyH);
-      });
-
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      visEma.forEach((val, i) => {
-        const x = pts[i].x;
-        const y = yOf(val);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    } else if (state.chartStyle === 'line') {
-      ctx.strokeStyle = '#3b82f6';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      pts.forEach((p, i) => {
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      });
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      visEma.forEach((val, i) => {
-        const x = pts[i].x;
-        const y = yOf(val);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    } else if (state.chartStyle === 'poly') {
-      const polyColor = bullish ? '#10b981' : '#3b82f6';
-      const polyFillTop = bullish ? 'rgba(16, 185, 129, 0.30)' : 'rgba(59, 130, 246, 0.30)';
-      const grad = ctx.createLinearGradient(0, padTop, 0, H - padBottom);
-      grad.addColorStop(0, polyFillTop);
-      grad.addColorStop(1, 'rgba(11, 14, 20, 0.0)');
-
-      ctx.beginPath();
-      pts.forEach((p, i) => {
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else {
-          const prev = pts[i - 1];
-          const midX = (prev.x + p.x) / 2;
-          ctx.quadraticCurveTo(prev.x, prev.y, midX, (prev.y + p.y) / 2);
-          if (i === pts.length - 1) ctx.lineTo(p.x, p.y);
+        if (candles.length > 0) {
+          const last = candles[candles.length - 1];
+          if (bucket > last.time) {
+            candles.push({
+              time: bucket, open: price, high: price, low: price, close: price,
+              volume: size, buyVol: side === "buy" ? size : 0, sellVol: side === "sell" ? size : 0
+            });
+            targetPrice = price;
+          } else {
+            last.close = price;
+            if (price > last.high) last.high = price;
+            if (price < last.low) last.low = price;
+            last.volume += size;
+            if (side === "buy") last.buyVol += size;
+            else last.sellVol += size;
+            targetPrice = last.open;
+          }
         }
-      });
-      ctx.strokeStyle = polyColor;
-      ctx.lineWidth = 2.8;
-      ctx.stroke();
-
-      ctx.lineTo(lastX, H - padBottom);
-      ctx.lineTo(pts[0].x, H - padBottom);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      // Glowing live endpoint dot
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-      ctx.beginPath();
-      ctx.arc(lastX, lastY, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = polyColor;
-      ctx.beginPath();
-      ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Spaced-out LONG / SHORT markers so labels never overlap
-    let lastLabelIdx = -99;
-    const minLabelGap = Math.max(3, Math.floor(candles.length / 8));
-    candles.forEach((c, i) => {
-      if (i === 0 || i - lastLabelIdx < minLabelGap) return;
-      const prev = candles[i - 1];
-      const crossedUp = prev.close <= visEma[i - 1] && c.close > visEma[i];
-      const crossedDown = prev.close >= visEma[i - 1] && c.close < visEma[i];
-      if (crossedUp) {
-        drawSignalBadge(pts[i].x, yOf(c.low) + 13, '▲ LONG', '#10b981');
-        lastLabelIdx = i;
-      } else if (crossedDown) {
-        drawSignalBadge(pts[i].x, yOf(c.high) - 6, '▼ SHORT', '#ef4444');
-        lastLabelIdx = i;
+        updatePressureUI();
+        updateHeader();
+        draw();
       }
-    });
-
-    if (state.showLines && state.panOffset === 0 && lastX > 0) {
-      const targetX = Math.min(plotW - 14, lastX + stepX * 2.4);
-      const targetY = yOf(target);
-      ctx.save();
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(lastX, lastY);
-      ctx.lineTo(targetX, targetY);
-      ctx.stroke();
-      ctx.restore();
+    };
+    ws.onclose = () => setTimeout(connectWS, 2500);
+  }
+  function updatePressureUI() {
+    let buy = 0, sell = 0;
+    for (const t of recentTrades) {
+      if (t.side === "buy") buy += t.size;
+      else sell += t.size;
     }
-
-    const liveP = state.lastPrice || allCandles[allCandles.length - 1].close;
-    const ly = Math.max(padTop, Math.min(H - padBottom, yOf(liveP)));
-    const isBullLive = allCandles[allCandles.length - 1].close >= allCandles[allCandles.length - 1].open;
-    const badgeBg = isBullLive ? '#10b981' : '#ef4444';
-
-    ctx.save();
-    ctx.strokeStyle = badgeBg;
-    ctx.lineWidth = 1.1;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.moveTo(padLeft, ly);
-    ctx.lineTo(plotW, ly);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.fillStyle = badgeBg;
-    ctx.fillRect(plotW + 2, ly - 13, axisW - 4, 26);
-    ctx.fillStyle = '#0b0e14';
-    ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(formatPrice(liveP), plotW + 5, ly - 1);
-    ctx.font = '700 9px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText(state.countdownText, plotW + 5, ly + 10);
+    const total = buy + sell || 1;
+    const buyPct = Math.round((buy / total) * 100);
+    document.getElementById("buyPctEl").textContent = `BUY ${buyPct}%`;
+    document.getElementById("sellPctEl").textContent = `SELL ${100 - buyPct}%`;
+    document.getElementById("buyBarFill").style.width = `${buyPct}%`;
   }
 
-  function drawDashLine(y, color, label, plotW, pos) {
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.1;
-    ctx.setLineDash([4, 4]);
-    ctx.beginPath();
-    ctx.moveTo(8, y);
-    ctx.lineTo(plotW, y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.font = '700 9px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = color;
-    ctx.textAlign = 'left';
-    ctx.fillText(label, 12, pos === 'below' ? y + 11 : y - 4);
-    ctx.restore();
+  function updateHeader() {
+    if (!currentPrice || !targetPrice) return;
+    document.getElementById("targetPriceEl").textContent = `$${fmt(targetPrice)}`;
+    const curEl = document.getElementById("currentPriceEl");
+    const deltaEl = document.getElementById("deltaEl");
+
+    curEl.textContent = `$${fmt(currentPrice)}`;
+    const diff = currentPrice - targetPrice;
+    const isUp = diff >= 0;
+
+    curEl.className = `val ${isUp ? "up" : "down"}`;
+    deltaEl.className = `delta-tag ${isUp ? "up" : "down"}`;
+    deltaEl.textContent = `${isUp ? "▲" : "▼"} $${fmt(Math.abs(diff))}`;
+
+    const pctMove = ((diff / targetPrice) * 100) * 18;
+    const upProb = Math.max(5, Math.min(95, Math.round(50 + pctMove)));
+    document.getElementById("upProb").textContent = `UP ${upProb}%`;
+    document.getElementById("downProb").textContent = `DOWN ${100 - upProb}%`;
+
+    const sig = document.getElementById("signalBadge");
+    sig.textContent = isUp ? "▲ ABOVE TARGET" : "▼ BELOW TARGET";
+    sig.style.color = isUp ? "#10b981" : "#ef4444";
   }
 
-  function drawSignalBadge(x, y, text, color) {
-    ctx.save();
-    ctx.font = '800 9px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = color;
-    ctx.textAlign = 'center';
-    ctx.fillText(text, x, y);
-    ctx.restore();
-  }
-
-  let touchMode = null;
-  let startDist = 0;
-  let startVis = 24;
-  let startX = 0;
-  let startPan = 0;
-
-  canvas.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 2) {
-      touchMode = 'pinch';
-      startDist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      startVis = state.visibleCount;
-    } else if (e.touches.length === 1) {
-      touchMode = 'pan';
-      startX = e.touches[0].clientX;
-      startPan = state.panOffset;
-    }
-  }, { passive: true });
-
-  canvas.addEventListener('touchmove', (e) => {
-    if (touchMode === 'pinch' && e.touches.length === 2) {
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      if (dist > 0) {
-        const ratio = startDist / dist;
-        const maxLen = Math.max(24, state.candles.length);
-        state.visibleCount = Math.max(10, Math.min(maxLen, Math.round(startVis * ratio)));
-        clampPan();
-        drawChart();
-      }
-    } else if (touchMode === 'pan' && e.touches.length === 1) {
-      const dx = e.touches[0].clientX - startX;
-      const pxPerCandle = Math.max(6, (canvas.getBoundingClientRect().width - 74) / state.visibleCount);
-      state.panOffset = startPan + Math.round(dx / pxPerCandle);
-      clampPan();
-      drawChart();
-    }
-  }, { passive: true });
-
-  canvas.addEventListener('touchend', () => { touchMode = null; });
-
-  function updateCountdown() {
-    const tfSec = state.tf * 60;
-    const nowSec = Math.floor(Date.now() / 1000);
-    const rem = tfSec - (nowSec % tfSec);
-
+  setInterval(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const rem = granularity - (now % granularity);
     const hrs = Math.floor(rem / 3600);
     const mins = Math.floor((rem % 3600) / 60);
     const secs = rem % 60;
+    const pad = (x) => String(x).padStart(2, "0");
+    document.getElementById("countdown").textContent =
+      hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+  }, 500);
 
-    const pad = (n) => String(n).padStart(2, '0');
-    const formatted = hrs > 0
-      ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}`
-      : `${pad(mins)}:${pad(secs)}`;
+  function draw() {
+    const w = canvas.parentElement.clientWidth;
+    const h = canvas.parentElement.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    if (candles.length < 2) return;
 
-    state.countdownText = formatted;
-    document.getElementById('countdown').textContent = formatted;
+    const rightPad = 68, topPad = 24, botPad = showPressure ? 52 : 24;
+    const plotW = w - rightPad, plotH = h - topPad - botPad;
 
-    if (rem === tfSec) {
-      fetchCandles();
-    } else if (state.candles.length) {
-      drawChart();
+    const endIdx = Math.max(5, candles.length - Math.floor(panOffset));
+    const startIdx = Math.max(0, endIdx - visibleCount);
+    const slice = candles.slice(startIdx, endIdx);
+    if (!slice.length) return;
+
+    let minP = targetPrice, maxP = targetPrice, maxVol = 0;
+    for (const c of slice) {
+      if (c.low < minP) minP = c.low;
+      if (c.high > maxP) maxP = c.high;
+      if (c.volume > maxVol) maxVol = c.volume;
     }
+    const padP = (maxP - minP) * 0.14 || 10;
+    minP -= padP;
+    maxP += padP;
+
+    const yOf = (price) => topPad + ((maxP - price) / (maxP - minP)) * plotH;
+    const stepX = plotW / slice.length;
+
+    ctx.font = "600 11px -apple-system, sans-serif";
+    ctx.textAlign = "left";
+    for (let i = 0; i <= 5; i++) {
+      const p = minP + ((maxP - minP) * i) / 5;
+      const y = yOf(p);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(`$${Math.round(p).toLocaleString()}`, plotW + 6, y + 4);
+    }
+
+    if (showLines) {
+      const resLevel = Math.max(...slice.map(c => c.high));
+      const supLevel = Math.min(...slice.map(c => c.low));
+      [{ p: resLevel, color: "rgba(239,68,68,0.35)" }, { p: supLevel, color: "rgba(16,185,129,0.35)" }].forEach(lvl => {
+        const y = yOf(lvl.p);
+        ctx.strokeStyle = lvl.color;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
+        ctx.setLineDash([]);
+      });
+    }
+
+    if (showPressure && maxVol > 0) {
+      slice.forEach((c, i) => {
+        const x = i * stepX + stepX * 0.18;
+        const bw = Math.max(2, stepX * 0.64);
+        const buyH = (c.buyVol / maxVol) * 38;
+        const sellH = (c.sellVol / maxVol) * 38;
+        ctx.fillStyle = "rgba(16, 185, 129, 0.55)";
+        ctx.fillRect(x, h - 6 - buyH, bw, buyH);
+        ctx.fillStyle = "rgba(239, 68, 68, 0.55)";
+        ctx.fillRect(x, h - 6 - buyH - sellH, bw, sellH);
+      });
+    }
+
+    if (chartMode === "candles") {
+      slice.forEach((c, i) => {
+        const cx = i * stepX + stepX / 2;
+        const col = c.close >= c.open ? "#10b981" : "#ef4444";
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(cx, yOf(c.high)); ctx.lineTo(cx, yOf(c.low)); ctx.stroke();
+        const yOpen = yOf(c.open), yClose = yOf(c.close), bw = Math.max(3, stepX * 0.62);
+        ctx.fillRect(cx - bw / 2, Math.min(yOpen, yClose), bw, Math.max(2, Math.abs(yClose - yOpen)));
+      });
+    } else {
+      ctx.beginPath();
+      slice.forEach((c, i) => {
+        const x = i * stepX + stepX / 2, y = yOf(c.close);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.4; ctx.stroke();
+
+      if (chartMode === "poly") {
+        ctx.lineTo((slice.length - 1) * stepX + stepX / 2, topPad + plotH);
+        ctx.lineTo(stepX / 2, topPad + plotH);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, topPad, 0, topPad + plotH);
+        grad.addColorStop(0, "rgba(245, 158, 11, 0.25)");
+        grad.addColorStop(1, "rgba(245, 158, 11, 0.0)");
+        ctx.fillStyle = grad; ctx.fill();
+      }
+      const lx = (slice.length - 1) * stepX + stepX / 2, ly = yOf(slice[slice.length - 1].close);
+      ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.arc(lx, ly, 4.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    const targetY = yOf(targetPrice);
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)"; ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(0, targetY); ctx.lineTo(plotW, targetY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    const tagText = `TARGET $${fmt(targetPrice)}`;
+    ctx.font = "800 10px -apple-system, sans-serif";
+    const textW = ctx.measureText(tagText).width;
+    const pillX = Math.min(plotW - textW - 16, Math.max(10, plotW * 0.28));
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath(); ctx.roundRect(pillX - 6, targetY - 9, textW + 12, 18, 4); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = "#f8fafc"; ctx.fillText(tagText, pillX, targetY + 3.5);
+    ctx.restore();
   }
 
-  window.addEventListener('resize', drawChart);
-  fetchCandles();
-  connectWS();
-  setInterval(updateCountdown, 1000);
-  setInterval(fetchCandles, 15000);
-  updateCountdown();
+  document.querySelectorAll("[data-pair]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-pair]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); pair = btn.dataset.pair; recentTrades = [];
+      loadCandles(); connectWS();
+    });
+  });
+
+  document.querySelectorAll("[data-tf]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-tf]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); granularity = parseInt(btn.dataset.tf, 10);
+      tfLabel = btn.dataset.label; document.getElementById("tfLabel").textContent = tfLabel;
+      panOffset = 0; document.getElementById("liveBtn").style.display = "none"; loadCandles();
+    });
+  });
+
+  document.querySelectorAll("[data-mode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-mode]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); chartMode = btn.dataset.mode; draw();
+    });
+  });
+
+  document.getElementById("togglePressure").addEventListener("click", (e) => {
+    showPressure = !showPressure;
+    e.target.textContent = `Pressure: ${showPressure ? "ON" : "OFF"}`;
+    e.target.classList.toggle("on", showPressure);
+    document.getElementById("pressureWrap").classList.toggle("visible", showPressure);
+    draw();
+  });
+
+  document.getElementById("toggleLines").addEventListener("click", (e) => {
+    showLines = !showLines;
+    e.target.textContent = `Lines: ${showLines ? "ON" : "OFF"}`;
+    e.target.classList.toggle("on", showLines);
+    draw();
+  });
+
+  document.getElementById("liveBtn").addEventListener("click", () => {
+    panOffset = 0; visibleCount = 45; document.getElementById("liveBtn").style.display = "none"; draw();
+  });
+
+  const wrap = document.getElementById("chartWrap");
+  wrap.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 1) {
+      isDragging = true; dragStartX = e.touches[0].clientX; dragStartOffset = panOffset;
+    } else if (e.touches.length === 2) {
+      isDragging = false;
+      pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      pinchStartCount = visibleCount;
+    }
+  }, { passive: true });
+
+  wrap.addEventListener("touchmove", (e) => {
+    if (e.touches.length === 1 && isDragging) {
+      const dx = e.touches[0].clientX - dragStartX;
+      panOffset = Math.max(0, Math.min(candles.length - 10, dragStartOffset + dx * (visibleCount / wrap.clientWidth)));
+      document.getElementById("liveBtn").style.display = panOffset > 1 ? "block" : "none";
+      draw();
+    } else if (e.touches.length === 2) {
+      const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      visibleCount = Math.max(12, Math.min(130, Math.round(pinchStartCount * (pinchStartDist / Math.max(10, dist)))));
+      draw();
+    }
+  }, { passive: true });
+
+  wrap.addEventListener("touchend", () => { isDragging = false; });
+
+  resize(); loadCandles(); connectWS();
+})();
 </script>
 </body>
 </html>
