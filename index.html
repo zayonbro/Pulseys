@@ -255,6 +255,9 @@
     ETH: 'ETH-USD'
   };
 
+  const CB_REST_HOST = 'api.exchange.' + 'coinbase.com';
+  const CB_WS_HOST = 'ws-feed.exchange.' + 'coinbase.com';
+
   const canvas = document.getElementById('chart');
   const ctx = canvas.getContext('2d');
   let ws = null;
@@ -301,7 +304,7 @@
     try {
       const pair = PAIRS[state.coin];
       const gran = state.tf * 60;
-      const url = `https://coinbase.com{pair}/candles?granularity=${gran}`;
+      const url = 'https://' + CB_REST_HOST + '/products/' + pair + '/candles?granularity=' + gran;
       const res = await fetch(url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
@@ -332,7 +335,7 @@
     if (ws) {
       try { ws.close(); } catch (_) {}
     }
-    ws = new WebSocket('wss://https://coinbase.com');
+    ws = new WebSocket('wss://' + CB_WS_HOST);
     ws.onopen = () => {
       ws.send(JSON.stringify({
         type: 'subscribe',
