@@ -240,6 +240,7 @@
     <div class="timer"><span>Time Left:</span><strong id="countdown">--:--</strong></div>
   </div>
 </div>
+
 <script>
   const state = {
     coin: 'BTC',
@@ -363,7 +364,6 @@
       setTimeout(connectWS, 3000);
     };
   }
-
   function computeIndicators(candles) {
     const closes = candles.map(c => c.close);
     const k = 2 / (9 + 1);
