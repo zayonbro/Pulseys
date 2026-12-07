@@ -32,7 +32,7 @@
     display: flex;
     flex-direction: column;
     height: 100dvh;
-    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
+    padding: max(54px, calc(env(safe-area-inset-top) + 12px)) 10px max(18px, calc(env(safe-area-inset-bottom) + 8px)) 10px;
     gap: 7px;
   }
   .topbar {
@@ -41,6 +41,12 @@
     justify-content: space-between;
     gap: 4px;
     flex-wrap: nowrap;
+  }
+  .subbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
   }
   .pill-group {
     display: flex;
@@ -56,21 +62,23 @@
     color: var(--muted);
     font-size: 11px;
     font-weight: 700;
-    padding: 6px 7px;
+    padding: 6px 8px;
     border-radius: 7px;
     cursor: pointer;
     transition: all 0.15s ease;
+    white-space: nowrap;
   }
   .btn.active-btc { background: #f59e0b; color: #0b0e14; }
   .btn.active-eth { background: var(--purple); color: #fff; }
   .btn.active-tf { background: var(--blue); color: #fff; }
+  .btn.active-style { background: #334155; color: #fff; }
   .btn-lines {
     background: var(--card);
     border: 1px solid var(--border);
     color: var(--muted);
     font-size: 11px;
     font-weight: 700;
-    padding: 6px 8px;
+    padding: 6px 10px;
     border-radius: 10px;
     cursor: pointer;
     white-space: nowrap;
@@ -252,6 +260,14 @@
       <button id="tf-60" class="btn" onclick="setTF(60)">1h</button>
       <button id="tf-1440" class="btn" onclick="setTF(1440)">24h</button>
     </div>
+  </div>
+
+  <div class="subbar">
+    <div class="pill-group">
+      <button id="st-candles" class="btn active-style" onclick="setChartStyle('candles')">Candles</button>
+      <button id="st-line" class="btn" onclick="setChartStyle('line')">Line</button>
+      <button id="st-poly" class="btn" onclick="setChartStyle('poly')">Poly</button>
+    </div>
 
     <button id="btn-lines" class="btn-lines on" onclick="toggleLines()">Lines: ON</button>
   </div>
@@ -295,6 +311,7 @@
   const state = {
     coin: 'BTC',
     tf: 1,
+    chartStyle: 'candles',
     showLines: true,
     candles: [],
     lastPrice: null,
@@ -347,6 +364,14 @@
     });
     document.getElementById('status-msg').style.display = 'flex';
     fetchCandles();
+  }
+
+  function setChartStyle(style) {
+    state.chartStyle = style;
+    ['candles', 'line', 'poly'].forEach(s => {
+      document.getElementById('st-' + s).className = 'btn' + (s === style ? ' active-style' : '');
+    });
+    drawChart();
   }
 
   function toggleLines() {
@@ -597,48 +622,121 @@
     }
     let lastX = 0;
     let lastY = 0;
-    candles.forEach((c, i) => {
-      const x = padLeft + i * stepX + stepX / 2;
-      const isUp = c.close >= c.open;
-      const color = isUp ? '#10b981' : '#ef4444';
+    const pts = candles.map((c, i) => ({
+      x: padLeft + i * stepX + stepX / 2,
+      y: yOf(c.close),
+      c
+    }));
 
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.4;
+    if (pts.length) {
+      lastX = pts[pts.length - 1].x;
+      lastY = pts[pts.length - 1].y;
+    }
+
+    if (state.chartStyle === 'candles') {
+      candles.forEach((c, i) => {
+        const x = pts[i].x;
+        const isUp = c.close >= c.open;
+        const color = isUp ? '#10b981' : '#ef4444';
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, yOf(c.high));
+        ctx.lineTo(x, yOf(c.low));
+        ctx.stroke();
+
+        const top = yOf(Math.max(c.open, c.close));
+        const bot = yOf(Math.min(c.open, c.close));
+        const bodyH = Math.max(2, bot - top);
+        ctx.fillStyle = color;
+        ctx.fillRect(x - candleW / 2, top, candleW, bodyH);
+      });
+
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(x, yOf(c.high));
-      ctx.lineTo(x, yOf(c.low));
+      visEma.forEach((val, i) => {
+        const x = pts[i].x;
+        const y = yOf(val);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    } else if (state.chartStyle === 'line') {
+      ctx.strokeStyle = '#3b82f6';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
       ctx.stroke();
 
-      const top = yOf(Math.max(c.open, c.close));
-      const bot = yOf(Math.min(c.open, c.close));
-      const bodyH = Math.max(2, bot - top);
-      ctx.fillStyle = color;
-      ctx.fillRect(x - candleW / 2, top, candleW, bodyH);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      visEma.forEach((val, i) => {
+        const x = pts[i].x;
+        const y = yOf(val);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    } else if (state.chartStyle === 'poly') {
+      const polyColor = bullish ? '#10b981' : '#3b82f6';
+      const polyFillTop = bullish ? 'rgba(16, 185, 129, 0.30)' : 'rgba(59, 130, 246, 0.30)';
+      const grad = ctx.createLinearGradient(0, padTop, 0, H - padBottom);
+      grad.addColorStop(0, polyFillTop);
+      grad.addColorStop(1, 'rgba(11, 14, 20, 0.0)');
 
-      if (i > 0) {
-        const prev = candles[i - 1];
-        const crossedUp = prev.close <= visEma[i - 1] && c.close > visEma[i];
-        const crossedDown = prev.close >= visEma[i - 1] && c.close < visEma[i];
-        if (crossedUp) drawSignalBadge(x, yOf(c.low) + 13, '▲ LONG', '#10b981');
-        else if (crossedDown) drawSignalBadge(x, yOf(c.high) - 6, '▼ SHORT', '#ef4444');
-      }
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else {
+          const prev = pts[i - 1];
+          const midX = (prev.x + p.x) / 2;
+          ctx.quadraticCurveTo(prev.x, prev.y, midX, (prev.y + p.y) / 2);
+          if (i === pts.length - 1) ctx.lineTo(p.x, p.y);
+        }
+      });
+      ctx.strokeStyle = polyColor;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
 
-      if (i === candles.length - 1) {
-        lastX = x;
-        lastY = yOf(c.close);
+      ctx.lineTo(lastX, H - padBottom);
+      ctx.lineTo(pts[0].x, H - padBottom);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Glowing live endpoint dot
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = polyColor;
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Spaced-out LONG / SHORT markers so labels never overlap
+    let lastLabelIdx = -99;
+    const minLabelGap = Math.max(3, Math.floor(candles.length / 8));
+    candles.forEach((c, i) => {
+      if (i === 0 || i - lastLabelIdx < minLabelGap) return;
+      const prev = candles[i - 1];
+      const crossedUp = prev.close <= visEma[i - 1] && c.close > visEma[i];
+      const crossedDown = prev.close >= visEma[i - 1] && c.close < visEma[i];
+      if (crossedUp) {
+        drawSignalBadge(pts[i].x, yOf(c.low) + 13, '▲ LONG', '#10b981');
+        lastLabelIdx = i;
+      } else if (crossedDown) {
+        drawSignalBadge(pts[i].x, yOf(c.high) - 6, '▼ SHORT', '#ef4444');
+        lastLabelIdx = i;
       }
     });
-
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    visEma.forEach((val, i) => {
-      const x = padLeft + i * stepX + stepX / 2;
-      const y = yOf(val);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
 
     if (state.showLines && state.panOffset === 0 && lastX > 0) {
       const targetX = Math.min(plotW - 14, lastX + stepX * 2.4);
