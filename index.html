@@ -32,14 +32,14 @@
     display: flex;
     flex-direction: column;
     height: 100dvh;
-    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
-    gap: 8px;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
+    gap: 7px;
   }
   .topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: 4px;
     flex-wrap: nowrap;
   }
   .pill-group {
@@ -47,16 +47,16 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 3px;
-    gap: 2px;
+    padding: 2px;
+    gap: 1px;
   }
   .btn {
     border: none;
     background: transparent;
     color: var(--muted);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
-    padding: 6px 9px;
+    padding: 6px 7px;
     border-radius: 7px;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -70,7 +70,7 @@
     color: var(--muted);
     font-size: 11px;
     font-weight: 700;
-    padding: 7px 9px;
+    padding: 6px 8px;
     border-radius: 10px;
     cursor: pointer;
     white-space: nowrap;
@@ -84,7 +84,7 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 10px 12px;
+    padding: 9px 12px;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -97,15 +97,15 @@
   .price-wrap {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: 7px;
   }
   .coin-label {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 800;
     color: var(--muted);
   }
   .live-price {
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.5px;
     font-variant-numeric: tabular-nums;
@@ -131,12 +131,12 @@
     50% { opacity: 0.35; }
   }
   .pred-line {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.2px;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     flex-wrap: wrap;
   }
   .above { color: var(--green); }
@@ -153,11 +153,13 @@
     border-radius: 14px;
     position: relative;
     overflow: hidden;
+    touch-action: none;
   }
   canvas {
     width: 100%;
     height: 100%;
     display: block;
+    touch-action: none;
   }
   .status-msg {
     position: absolute;
@@ -169,6 +171,28 @@
     color: var(--muted);
     pointer-events: none;
   }
+  .zoom-controls {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: flex;
+    gap: 5px;
+    z-index: 5;
+  }
+  .z-btn {
+    background: rgba(19, 24, 34, 0.88);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .z-btn.reset {
+    font-size: 11px;
+    color: var(--blue);
+  }
   .footer {
     display: flex;
     align-items: center;
@@ -176,25 +200,40 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 10px 14px;
-    font-size: 13px;
+    padding: 9px 11px;
+    font-size: 11px;
     font-weight: 700;
+    gap: 6px;
   }
   .legend {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
+    white-space: nowrap;
   }
   .leg-long { color: var(--green); }
   .leg-short { color: var(--red); }
+  .prob-box {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 3px 7px;
+    border-radius: 7px;
+  }
+  .prob-up { color: var(--green); }
+  .prob-dn { color: var(--red); }
   .timer {
     font-variant-numeric: tabular-nums;
     color: var(--text);
+    white-space: nowrap;
   }
   .timer span {
     color: var(--muted);
     font-weight: 600;
-    margin-right: 4px;
+    margin-right: 3px;
   }
 </style>
 </head>
@@ -207,8 +246,9 @@
     </div>
 
     <div class="pill-group">
+      <button id="tf-1" class="btn active-tf" onclick="setTF(1)">1m</button>
       <button id="tf-5" class="btn" onclick="setTF(5)">5m</button>
-      <button id="tf-15" class="btn active-tf" onclick="setTF(15)">15m</button>
+      <button id="tf-15" class="btn" onclick="setTF(15)">15m</button>
       <button id="tf-60" class="btn" onclick="setTF(60)">1h</button>
       <button id="tf-1440" class="btn" onclick="setTF(1440)">24h</button>
     </div>
@@ -230,6 +270,11 @@
   <div class="chart-wrap">
     <canvas id="chart"></canvas>
     <div id="status-msg" class="status-msg">Fetching live market candles...</div>
+    <div class="zoom-controls">
+      <button class="z-btn" onclick="zoomBy(-6)">+</button>
+      <button class="z-btn" onclick="zoomBy(6)">−</button>
+      <button id="btn-reset" class="z-btn reset" style="display:none" onclick="resetView()">Live</button>
+    </div>
   </div>
 
   <div class="footer">
@@ -237,17 +282,25 @@
       <span class="leg-long">▲ LONG</span>
       <span class="leg-short">▼ SHORT</span>
     </div>
-    <div class="timer"><span>Time Left:</span><strong id="countdown">--:--</strong></div>
+    <div class="prob-box">
+      <span id="prob-up" class="prob-up">UP 50%</span>
+      <span>•</span>
+      <span id="prob-dn" class="prob-dn">DOWN 50%</span>
+    </div>
+    <div class="timer"><span>Left:</span><strong id="countdown">--:--</strong></div>
   </div>
 </div>
 
 <script>
   const state = {
     coin: 'BTC',
-    tf: 15,
+    tf: 1,
     showLines: true,
     candles: [],
-    lastPrice: null
+    lastPrice: null,
+    visibleCount: 24,
+    panOffset: 0,
+    countdownText: '--:--'
   };
 
   const PAIRS = {
@@ -274,6 +327,8 @@
     state.coin = c;
     state.candles = [];
     state.lastPrice = null;
+    state.panOffset = 0;
+    updateResetBtn();
     document.getElementById('btn-btc').className = 'btn' + (c === 'BTC' ? ' active-btc' : '');
     document.getElementById('btn-eth').className = 'btn' + (c === 'ETH' ? ' active-eth' : '');
     document.getElementById('coin-label').textContent = c + '/USD';
@@ -285,7 +340,9 @@
 
   function setTF(tf) {
     state.tf = tf;
-    [5, 15, 60, 1440].forEach(t => {
+    state.panOffset = 0;
+    updateResetBtn();
+    [1, 5, 15, 60, 1440].forEach(t => {
       document.getElementById('tf-' + t).className = 'btn' + (t === tf ? ' active-tf' : '');
     });
     document.getElementById('status-msg').style.display = 'flex';
@@ -300,6 +357,31 @@
     drawChart();
   }
 
+  function zoomBy(delta) {
+    const maxLen = Math.max(24, state.candles.length);
+    state.visibleCount = Math.max(10, Math.min(maxLen, state.visibleCount + delta));
+    clampPan();
+    drawChart();
+  }
+
+  function resetView() {
+    state.visibleCount = 24;
+    state.panOffset = 0;
+    updateResetBtn();
+    drawChart();
+  }
+
+  function clampPan() {
+    const maxPan = Math.max(0, state.candles.length - state.visibleCount);
+    state.panOffset = Math.max(0, Math.min(maxPan, Math.round(state.panOffset)));
+    updateResetBtn();
+  }
+
+  function updateResetBtn() {
+    const btn = document.getElementById('btn-reset');
+    btn.style.display = (state.panOffset > 0 || state.visibleCount !== 24) ? 'inline-block' : 'none';
+  }
+
   async function fetchCandles() {
     try {
       const pair = PAIRS[state.coin];
@@ -309,7 +391,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
 
-      const raw = data.slice(0, 55).reverse();
+      const raw = data.slice(0, 100).reverse();
       state.candles = raw.map(r => ({
         time: Number(r[0]),
         low: parseFloat(r[1]),
@@ -323,11 +405,13 @@
         if (!state.lastPrice) state.lastPrice = latest;
         document.getElementById('live-price').textContent = formatPrice(state.lastPrice);
         document.getElementById('status-msg').style.display = 'none';
+        clampPan();
         updateAnalysis();
         drawChart();
       }
     } catch (e) {
-      document.getElementById('status-msg').textContent = 'Reconnecting to live feed...';
+      document.getElementById('status-msg').style.display = 'flex';
+      document.getElementById('status-msg').textContent = 'Error: ' + (e && e.message ? e.message : String(e));
     }
   }
 
@@ -376,7 +460,7 @@
       else ema.push(p * k + ema[i - 1] * (1 - k));
     });
 
-    const lookback = candles.slice(-30);
+    const lookback = candles.slice(-24);
     const support = Math.min(...lookback.map(c => c.low));
     const resistance = Math.max(...lookback.map(c => c.high));
 
@@ -385,30 +469,42 @@
     const prevEma = ema[ema.length - 2] || lastEma;
     const slope = lastEma - prevEma;
 
-    const range = Math.max(resistance - support, current * 0.0015);
+    const range = Math.max(resistance - support, current * 0.0008);
     const bullish = current >= lastEma && slope >= 0;
     const target = bullish
-      ? Math.min(resistance, current + range * 0.25)
-      : Math.max(support, current - range * 0.25);
+      ? current + range * 0.35
+      : current - range * 0.35;
 
     const distSup = Math.abs(current - support) / range;
     const distRes = Math.abs(resistance - current) / range;
-    let bounceStatus = bullish ? 'TREND UP' : 'TREND DOWN';
+    let bounceStatus = bullish ? 'LIQUIDITY TARGET UP' : 'LIQUIDITY TARGET DOWN';
     if (distSup <= 0.18) bounceStatus = 'SUPPORT BOUNCE';
     else if (distRes <= 0.18) bounceStatus = 'RESISTANCE REJECTION';
 
-    return { ema, support, resistance, target, bullish, bounceStatus };
+    const recent = candles.slice(-6);
+    const greenCount = recent.filter(c => c.close >= c.open).length;
+    const emaDiffNorm = Math.max(-1, Math.min(1, (current - lastEma) / (range * 0.35)));
+    const slopeNorm = Math.max(-1, Math.min(1, slope / (range * 0.08)));
+    const candleBias = (greenCount / recent.length) - 0.5;
+    let upProb = Math.round(50 + emaDiffNorm * 16 + slopeNorm * 12 + candleBias * 14);
+    upProb = Math.max(15, Math.min(85, upProb));
+    const downProb = 100 - upProb;
+
+    return { ema, support, resistance, target, bullish, bounceStatus, upProb, downProb };
   }
 
   function updateAnalysis() {
     if (state.candles.length < 5) return;
-    const { target, bullish, bounceStatus } = computeIndicators(state.candles);
+    const { target, bullish, bounceStatus, upProb, downProb } = computeIndicators(state.candles);
     const dirClass = bullish ? 'above' : 'below';
     const dirWord = bullish ? 'ABOVE' : 'BELOW';
     document.getElementById('pred-line').innerHTML =
       `<span>${state.coin} PREDICTION:</span> ` +
       `<span class="${dirClass}">${dirWord} ${formatPrice(target)}</span> ` +
       `<span>•</span> <span class="bounce-tag">${bounceStatus}</span>`;
+
+    document.getElementById('prob-up').textContent = `UP ${upProb}%`;
+    document.getElementById('prob-dn').textContent = `DOWN ${downProb}%`;
   }
 
   function drawChart() {
@@ -422,42 +518,85 @@
     const H = rect.height;
     ctx.clearRect(0, 0, W, H);
 
-    const candles = state.candles;
-    if (!candles.length) return;
+    const allCandles = state.candles;
+    if (!allCandles.length) return;
 
-    const { ema, support, resistance, target } = computeIndicators(candles);
+    const { ema, support, resistance, target, bullish } = computeIndicators(allCandles);
 
-    const padTop = 34;
-    const padBottom = 32;
-    const padLeft = 10;
-    const padRight = 10;
+    const endIdx = Math.max(1, allCandles.length - state.panOffset);
+    const startIdx = Math.max(0, endIdx - state.visibleCount);
+    const candles = allCandles.slice(startIdx, endIdx);
+    const visEma = ema.slice(startIdx, endIdx);
 
-    let minP = Math.min(...candles.map(c => c.low), support, target);
-    let maxP = Math.max(...candles.map(c => c.high), resistance, target);
-    const padRange = (maxP - minP) * 0.12 || 1;
+    const axisW = 74;
+    const plotW = W - axisW;
+    const padTop = 26;
+    const padBottom = 26;
+    const padLeft = 8;
+
+    let minP = Math.min(...candles.map(c => c.low));
+    let maxP = Math.max(...candles.map(c => c.high));
+    if (state.showLines && state.panOffset === 0) {
+      minP = Math.min(minP, target);
+      maxP = Math.max(maxP, target);
+    }
+    const padRange = (maxP - minP) * 0.14 || 1;
     minP -= padRange;
     maxP += padRange;
 
     const yOf = (price) => padTop + ((maxP - price) / (maxP - minP)) * (H - padTop - padBottom);
-    const stepX = (W - padLeft - padRight) / candles.length;
-    const candleW = Math.max(3, stepX * 0.62);
+    const slotCount = candles.length + (state.panOffset === 0 ? 3 : 0);
+    const stepX = (plotW - padLeft) / slotCount;
+    const candleW = Math.max(3, stepX * 0.65);
 
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
     ctx.lineWidth = 1;
-    for (let i = 1; i <= 4; i++) {
-      const gy = padTop + ((H - padTop - padBottom) / 5) * i;
+    ctx.beginPath();
+    ctx.moveTo(plotW, 0);
+    ctx.lineTo(plotW, H);
+    ctx.stroke();
+
+    ctx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'left';
+    for (let i = 0; i <= 5; i++) {
+      const pVal = maxP - ((maxP - minP) / 5) * i;
+      const gy = yOf(pVal);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
       ctx.beginPath();
       ctx.moveTo(padLeft, gy);
-      ctx.lineTo(W - padRight, gy);
+      ctx.lineTo(plotW, gy);
       ctx.stroke();
+      ctx.fillText(formatPrice(pVal), plotW + 6, gy + 3);
     }
 
     if (state.showLines) {
-      drawLevelLine(yOf(resistance), '#ef4444', `RESISTANCE ${formatPrice(resistance)}`, W, 'above');
-      drawLevelLine(yOf(target), '#3b82f6', `TARGET ${formatPrice(target)}`, W, 'above');
-      drawLevelLine(yOf(support), '#10b981', `SUPPORT BOUNCE ${formatPrice(support)}`, W, 'below');
-    }
+      const zoneColor = bullish ? '16, 185, 129' : '239, 68, 68';
+      const hexColor = bullish ? '#10b981' : '#ef4444';
+      const yT = yOf(target);
+      const boxH = 18;
+      const boxTop = yT - boxH / 2;
 
+      ctx.fillStyle = `rgba(${zoneColor}, 0.18)`;
+      ctx.fillRect(padLeft, boxTop, plotW - padLeft, boxH);
+      ctx.strokeStyle = `rgba(${zoneColor}, 0.75)`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(padLeft, boxTop, plotW - padLeft, boxH);
+
+      ctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = hexColor;
+      ctx.textAlign = 'right';
+      ctx.fillText(`TARGET ZONE ${formatPrice(target)}`, plotW - 8, boxTop - 4);
+
+      if (support >= minP && support <= maxP) {
+        drawDashLine(yOf(support), '#10b981', `SUPPORT BOUNCE ${formatPrice(support)}`, plotW, 'below');
+      }
+      if (resistance >= minP && resistance <= maxP) {
+        drawDashLine(yOf(resistance), '#ef4444', `RESISTANCE ${formatPrice(resistance)}`, plotW, 'above');
+      }
+    }
+    let lastX = 0;
+    let lastY = 0;
     candles.forEach((c, i) => {
       const x = padLeft + i * stepX + stepX / 2;
       const isUp = c.close >= c.open;
@@ -478,56 +617,138 @@
 
       if (i > 0) {
         const prev = candles[i - 1];
-        const crossedUp = prev.close <= ema[i - 1] && c.close > ema[i];
-        const crossedDown = prev.close >= ema[i - 1] && c.close < ema[i];
+        const crossedUp = prev.close <= visEma[i - 1] && c.close > visEma[i];
+        const crossedDown = prev.close >= visEma[i - 1] && c.close < visEma[i];
+        if (crossedUp) drawSignalBadge(x, yOf(c.low) + 13, '▲ LONG', '#10b981');
+        else if (crossedDown) drawSignalBadge(x, yOf(c.high) - 6, '▼ SHORT', '#ef4444');
+      }
 
-        if (crossedUp) {
-          drawSignalBadge(x, yOf(c.low) + 14, '▲ LONG', '#10b981');
-        } else if (crossedDown) {
-          drawSignalBadge(x, yOf(c.high) - 8, '▼ SHORT', '#ef4444');
-        }
+      if (i === candles.length - 1) {
+        lastX = x;
+        lastY = yOf(c.close);
       }
     });
 
     ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ema.forEach((val, i) => {
+    visEma.forEach((val, i) => {
       const x = padLeft + i * stepX + stepX / 2;
       const y = yOf(val);
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
     ctx.stroke();
+
+    if (state.showLines && state.panOffset === 0 && lastX > 0) {
+      const targetX = Math.min(plotW - 14, lastX + stepX * 2.4);
+      const targetY = yOf(target);
+      ctx.save();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(targetX, targetY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const liveP = state.lastPrice || allCandles[allCandles.length - 1].close;
+    const ly = Math.max(padTop, Math.min(H - padBottom, yOf(liveP)));
+    const isBullLive = allCandles[allCandles.length - 1].close >= allCandles[allCandles.length - 1].open;
+    const badgeBg = isBullLive ? '#10b981' : '#ef4444';
+
+    ctx.save();
+    ctx.strokeStyle = badgeBg;
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(padLeft, ly);
+    ctx.lineTo(plotW, ly);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = badgeBg;
+    ctx.fillRect(plotW + 2, ly - 13, axisW - 4, 26);
+    ctx.fillStyle = '#0b0e14';
+    ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(formatPrice(liveP), plotW + 5, ly - 1);
+    ctx.font = '700 9px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(state.countdownText, plotW + 5, ly + 10);
   }
 
-  function drawLevelLine(y, color, label, W, pos) {
+  function drawDashLine(y, color, label, plotW, pos) {
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    ctx.moveTo(10, y);
-    ctx.lineTo(W - 10, y);
+    ctx.moveTo(8, y);
+    ctx.lineTo(plotW, y);
     ctx.stroke();
     ctx.setLineDash([]);
-
-    ctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '700 9px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.fillStyle = color;
-    ctx.textAlign = 'right';
-    const textY = pos === 'below' ? y + 12 : y - 5;
-    ctx.fillText(label, W - 14, textY);
+    ctx.textAlign = 'left';
+    ctx.fillText(label, 12, pos === 'below' ? y + 11 : y - 4);
     ctx.restore();
   }
 
   function drawSignalBadge(x, y, text, color) {
     ctx.save();
-    ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = '800 9px -apple-system, BlinkMacSystemFont, sans-serif';
     ctx.fillStyle = color;
     ctx.textAlign = 'center';
     ctx.fillText(text, x, y);
     ctx.restore();
   }
+
+  let touchMode = null;
+  let startDist = 0;
+  let startVis = 24;
+  let startX = 0;
+  let startPan = 0;
+
+  canvas.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) {
+      touchMode = 'pinch';
+      startDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      startVis = state.visibleCount;
+    } else if (e.touches.length === 1) {
+      touchMode = 'pan';
+      startX = e.touches[0].clientX;
+      startPan = state.panOffset;
+    }
+  }, { passive: true });
+
+  canvas.addEventListener('touchmove', (e) => {
+    if (touchMode === 'pinch' && e.touches.length === 2) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      if (dist > 0) {
+        const ratio = startDist / dist;
+        const maxLen = Math.max(24, state.candles.length);
+        state.visibleCount = Math.max(10, Math.min(maxLen, Math.round(startVis * ratio)));
+        clampPan();
+        drawChart();
+      }
+    } else if (touchMode === 'pan' && e.touches.length === 1) {
+      const dx = e.touches[0].clientX - startX;
+      const pxPerCandle = Math.max(6, (canvas.getBoundingClientRect().width - 74) / state.visibleCount);
+      state.panOffset = startPan + Math.round(dx / pxPerCandle);
+      clampPan();
+      drawChart();
+    }
+  }, { passive: true });
+
+  canvas.addEventListener('touchend', () => { touchMode = null; });
 
   function updateCountdown() {
     const tfSec = state.tf * 60;
@@ -543,10 +764,13 @@
       ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}`
       : `${pad(mins)}:${pad(secs)}`;
 
+    state.countdownText = formatted;
     document.getElementById('countdown').textContent = formatted;
 
     if (rem === tfSec) {
       fetchCandles();
+    } else if (state.candles.length) {
+      drawChart();
     }
   }
 
