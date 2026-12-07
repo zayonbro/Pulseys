@@ -251,8 +251,8 @@
   };
 
   const PAIRS = {
-    BTC: { rest: 'XBTUSD', ws: 'XBT/USD' },
-    ETH: { rest: 'ETHUSD', ws: 'ETH/USD' }
+    BTC: 'BTC-USD',
+    ETH: 'ETH-USD'
   };
 
   const canvas = document.getElementById('chart');
@@ -299,19 +299,19 @@
 
   async function fetchCandles() {
     try {
-      const pair = PAIRS[state.coin].rest;
-      const url = `https://kraken.com{pair}&interval=${state.tf}`;
+      const pair = PAIRS[state.coin];
+      const gran = state.tf * 60;
+      const url = `https://coinbase.com{pair}/candles?granularity=${gran}`;
       const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      if (data.error && data.error.length) throw new Error(data.error[0]);
 
-      const key = Object.keys(data.result).find(k => k !== 'last');
-      const raw = data.result[key].slice(-55);
+      const raw = data.slice(0, 55).reverse();
       state.candles = raw.map(r => ({
         time: Number(r[0]),
-        open: parseFloat(r[1]),
+        low: parseFloat(r[1]),
         high: parseFloat(r[2]),
-        low: parseFloat(r[3]),
+        open: parseFloat(r[3]),
         close: parseFloat(r[4])
       }));
 
@@ -332,19 +332,19 @@
     if (ws) {
       try { ws.close(); } catch (_) {}
     }
-    ws = new WebSocket('wss://https://kraken.com');
+    ws = new WebSocket('wss://https://coinbase.com');
     ws.onopen = () => {
       ws.send(JSON.stringify({
-        event: 'subscribe',
-        pair: [PAIRS[state.coin].ws],
-        subscription: { name: 'ticker' }
+        type: 'subscribe',
+        product_ids: [PAIRS[state.coin]],
+        channels: ['ticker']
       }));
     };
     ws.onmessage = (evt) => {
       try {
         const msg = JSON.parse(evt.data);
-        if (Array.isArray(msg) && msg[1] && msg[1].c) {
-          const price = parseFloat(msg[1].c[0]);
+        if (msg.type === 'ticker' && msg.product_id === PAIRS[state.coin] && msg.price) {
+          const price = parseFloat(msg.price);
           if (!isNaN(price)) {
             state.lastPrice = price;
             document.getElementById('live-price').textContent = formatPrice(price);
