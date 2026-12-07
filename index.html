@@ -550,3 +550,9 @@
   window.addEventListener('resize', drawChart);
   fetchCandles();
   connectWS();
+  setInterval(updateCountdown, 1000);
+  setInterval(fetchCandles, 15000);
+  updateCountdown();
+</script>
+</body>
+</html>
