@@ -73,13 +73,13 @@
       color: #fff; border: 1px solid #334155; padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; display: none;
     }
     .footer {
-      padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; gap: 6px;
+      padding: 9px 14px; background: var(--panel); border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 800; gap: 8px;
     }
-    .zone-readout { color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mostly-tag { letter-spacing: 0.3px; white-space: nowrap; }
     .prob-pills { display: flex; gap: 6px; flex-shrink: 0; }
-    .prob-up { background: rgba(16,185,129,0.15); color: var(--green); padding: 4px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
-    .prob-down { background: rgba(239,68,68,0.15); color: var(--red); padding: 4px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+    .prob-up { background: rgba(16,185,129,0.16); color: var(--green); padding: 4px 9px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+    .prob-down { background: rgba(239,68,68,0.16); color: var(--red); padding: 4px 9px; border-radius: 6px; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -141,10 +141,10 @@
   </div>
 
   <div class="footer">
-    <span id="zoneStatus" class="zone-readout">SCANNING ZONES</span>
+    <span id="mostlyStatus" class="mostly-tag up">MOSTLY UP</span>
     <div class="prob-pills">
-      <span id="upProb" class="prob-up">UP 50¢</span>
-      <span id="downProb" class="prob-down">DOWN 50¢</span>
+      <span id="upProb" class="prob-up">UP 50%</span>
+      <span id="downProb" class="prob-down">DN 50%</span>
     </div>
   </div>
 <script>
@@ -153,6 +153,7 @@
   const ctx = canvas.getContext("2d");
 
   const KRAKEN_REST = ["https:", "", "https://kraken.com", "0", "public", "OHLC"].join("/");
+  const KRAKEN_TICK = ["https:", "", "https://kraken.com", "0", "public", "Ticker"].join("/");
   const BINANCE_US = ["https:", "", "api.binance.us", "api", "v3", "klines"].join("/");
   const CB_REST = ["https:", "", "https://coinbase.com", "products"].join("/");
   const KRAKEN_WS = ["wss:", "", "https://kraken.com"].join("/");
@@ -167,6 +168,7 @@
   let candles = [];
   let polyTicks = [];
   let currentPrice = 0;
+  let smoothPrice = 0;
   let targetPrice = 0;
   let ws = null;
   let recentTrades = [];
@@ -188,11 +190,55 @@
     canvas.width = rect.width * dpr;
     canvas.height = rect.height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw();
   }
   window.addEventListener("resize", resize);
 
-  async function fetchKraken(p, g) {
+  function applyLiveTick(price, side, size, isRealTrade) {
+    if (!price || isNaN(price)) return;
+    currentPrice = price;
+    if (!smoothPrice) smoothPrice = price;
+
+    if (isRealTrade) {
+      recentTrades.push({ side, size });
+      if (recentTrades.length > 80) recentTrades.shift();
+    }
+
+    polyTicks.push(price);
+    if (polyTicks.length > 180) polyTicks.shift();
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const bucket = Math.floor(nowSec / granularity) * granularity;
+
+    if (candles.length === 0) {
+      candles.push({
+        time: bucket, open: price, high: price, low: price, close: price,
+        volume: size, buyVol: side === "buy" ? size : 0, sellVol: side === "sell" ? size : 0
+      });
+      targetPrice = price;
+    } else {
+      const last = candles[candles.length - 1];
+      if (bucket > last.time) {
+        candles.push({
+          time: bucket, open: price, high: price, low: price, close: price,
+          volume: size, buyVol: side === "buy" ? size : 0, sellVol: side === "sell" ? size : 0
+        });
+        targetPrice = price;
+      } else {
+        last.close = price;
+        if (price > last.high) last.high = price;
+        if (price < last.low) last.low = price;
+        if (isRealTrade) {
+          last.volume += size;
+          if (side === "buy") last.buyVol += size;
+          else last.sellVol += size;
+        }
+        targetPrice = last.open;
+      }
+    }
+    if (isRealTrade) updatePressureUI();
+    updateHeader();
+  }
+ async function fetchKraken(p, g) {
     const kPair = p === "BTC-USD" ? "XBTUSD" : "ETHUSD";
     const kInt = Math.max(1, Math.floor(g / 60));
     const res = await fetch(`${KRAKEN_REST}?pair=${kPair}&interval=${kInt}`);
@@ -229,7 +275,8 @@
       return { time: c[0], low: c[1], high: c[2], open: c[3], close: c[4], volume: c[5], buyVol: c[5] * ratio, sellVol: c[5] * (1 - ratio) };
     });
   }
- async function loadCandles() {
+
+  async function loadCandles() {
     const seq = ++loadSeq;
     try {
       const result = await Promise.any([
@@ -246,11 +293,11 @@
         if (currentPrice < last.low) last.low = currentPrice;
       } else {
         currentPrice = last.close;
+        smoothPrice = last.close;
       }
       targetPrice = last.open;
       polyTicks = candles.slice(-60).map(c => c.close);
       updateHeader();
-      draw();
     } catch (e) {}
   }
 
@@ -260,59 +307,40 @@
     ws.onopen = () => {
       const kPair = pair === "BTC-USD" ? "XBT/USD" : "ETH/USD";
       ws.send(JSON.stringify({ event: "subscribe", pair: [kPair], subscription: { name: "trade" } }));
+      ws.send(JSON.stringify({ event: "subscribe", pair: [kPair], subscription: { name: "ticker" } }));
     };
     ws.onmessage = (evt) => {
       const msg = JSON.parse(evt.data);
-      if (Array.isArray(msg) && Array.isArray(msg[1])) {
+      if (!Array.isArray(msg)) return;
+      const channel = msg[msg.length - 2];
+
+      if (channel === "trade" && Array.isArray(msg[1])) {
         for (const t of msg[1]) {
-          const price = parseFloat(t[0]);
-          const size = parseFloat(t[1]) || 0.01;
-          const side = t[3] === "b" ? "buy" : "sell";
-
-          currentPrice = price;
-          recentTrades.push({ side, size });
-          if (recentTrades.length > 80) recentTrades.shift();
-
-          polyTicks.push(price);
-          if (polyTicks.length > 180) polyTicks.shift();
-
-          const nowSec = Math.floor(Date.now() / 1000);
-          const bucket = Math.floor(nowSec / granularity) * granularity;
-
-          if (candles.length === 0) {
-            candles.push({
-              time: bucket, open: price, high: price, low: price, close: price,
-              volume: size, buyVol: side === "buy" ? size : 0, sellVol: side === "sell" ? size : 0
-            });
-            targetPrice = price;
-          } else {
-            const last = candles[candles.length - 1];
-            if (bucket > last.time) {
-              candles.push({
-                time: bucket, open: price, high: price, low: price, close: price,
-                volume: size, buyVol: side === "buy" ? size : 0, sellVol: side === "sell" ? size : 0
-              });
-              targetPrice = price;
-            } else {
-              last.close = price;
-              if (price > last.high) last.high = price;
-              if (price < last.low) last.low = price;
-              last.volume += size;
-              if (side === "buy") last.buyVol += size;
-              else last.sellVol += size;
-              targetPrice = last.open;
-            }
-          }
+          applyLiveTick(parseFloat(t[0]), t[3] === "b" ? "buy" : "sell", parseFloat(t[1]) || 0.01, true);
         }
-        updatePressureUI();
-        updateHeader();
-        draw();
+      } else if (channel === "ticker" && msg[1] && msg[1].a && msg[1].b) {
+        const ask = parseFloat(msg[1].a[0]);
+        const bid = parseFloat(msg[1].b[0]);
+        const mid = (ask + bid) / 2;
+        applyLiveTick(mid, mid >= currentPrice ? "buy" : "sell", 0.005, false);
       }
     };
-    ws.onclose = () => setTimeout(connectWS, 2000);
+    ws.onclose = () => setTimeout(connectWS, 1500);
   }
 
-  function updatePressureUI() {
+  setInterval(async () => {
+    try {
+      const kPair = pair === "BTC-USD" ? "XBTUSD" : "ETHUSD";
+      const res = await fetch(`${KRAKEN_TICK}?pair=${kPair}`);
+      const json = await res.json();
+      const key = Object.keys(json.result)[0];
+      const ask = parseFloat(json.result[key].a[0]);
+      const bid = parseFloat(json.result[key].b[0]);
+      const mid = (ask + bid) / 2;
+      applyLiveTick(mid, mid >= currentPrice ? "buy" : "sell", 0.005, false);
+    } catch (e) {}
+  }, 1000);
+ function updatePressureUI() {
     let buy = 0, sell = 0;
     for (const t of recentTrades) {
       if (t.side === "buy") buy += t.size;
@@ -359,27 +387,18 @@
     deltaEl.className = `delta-tag ${isUp ? "up" : "down"}`;
     deltaEl.textContent = `${isUp ? "▲" : "▼"} $${fmt(Math.abs(diff))}`;
 
-    const upCents = calcContractOdds();
-    document.getElementById("upProb").textContent = `UP ${upCents}¢`;
-    document.getElementById("downProb").textContent = `DOWN ${100 - upCents}¢`;
+    const upPct = calcContractOdds();
+    const downPct = 100 - upPct;
+    document.getElementById("upProb").textContent = `UP ${upPct}%`;
+    document.getElementById("downProb").textContent = `DN ${downPct}%`;
 
-    const slice = candles.slice(-visibleCount);
-    if (slice.length > 2) {
-      const res = Math.max(...slice.map(c => c.high));
-      const sup = Math.min(...slice.map(c => c.low));
-      const range = Math.max(1, res - sup);
-      const pos = (currentPrice - sup) / range;
-      const zoneEl = document.getElementById("zoneStatus");
-      if (pos >= 0.92) {
-        zoneEl.textContent = "AT RESISTANCE (WATCH BREAK/REJECT)";
-        zoneEl.style.color = "#ef4444";
-      } else if (pos <= 0.08) {
-        zoneEl.textContent = "AT SUPPORT (WATCH BOUNCE/BREAK)";
-        zoneEl.style.color = "#10b981";
-      } else {
-        zoneEl.textContent = isUp ? "ABOVE TARGET • TRENDING UP" : "BELOW TARGET • TRENDING DOWN";
-        zoneEl.style.color = "#94a3b8";
-      }
+    const mostlyEl = document.getElementById("mostlyStatus");
+    if (upPct >= 50) {
+      mostlyEl.textContent = `MOSTLY UP (${upPct}%)`;
+      mostlyEl.className = "mostly-tag up";
+    } else {
+      mostlyEl.textContent = `MOSTLY DOWN (${downPct}%)`;
+      mostlyEl.className = "mostly-tag down";
     }
 
     const sig = document.getElementById("signalBadge");
@@ -398,7 +417,8 @@
       hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
     if (currentPrice && targetPrice) updateHeader();
   }, 500);
- function drawSmoothLine(pts) {
+
+  function drawSmoothLine(pts) {
     if (pts.length < 2) return;
     ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 0; i < pts.length - 1; i++) {
@@ -409,14 +429,17 @@
     const last = pts[pts.length - 1];
     ctx.lineTo(last.x, last.y);
   }
-
-  function draw() {
+ function draw() {
     const w = canvas.parentElement.clientWidth;
     const h = canvas.parentElement.clientHeight;
     ctx.clearRect(0, 0, w, h);
     if (candles.length < 1) return;
 
-    const rightPad = 68, topPad = 24, botPad = showPressure ? 52 : 24;
+    if (currentPrice > 0) {
+      smoothPrice += (currentPrice - smoothPrice) * 0.22;
+    }
+
+    const rightPad = 72, topPad = 24, botPad = showPressure ? 52 : 24;
     const plotW = w - rightPad, plotH = h - topPad - botPad;
 
     const endIdx = Math.max(1, candles.length - Math.floor(panOffset));
@@ -427,6 +450,9 @@
     const tickEnd = Math.max(2, polyTicks.length - Math.floor(panOffset));
     const tickStart = Math.max(0, tickEnd - visibleCount);
     const tickSlice = polyTicks.slice(tickStart, tickEnd);
+    if (tickSlice.length > 0 && panOffset === 0) {
+      tickSlice[tickSlice.length - 1] = smoothPrice;
+    }
 
     let minP = targetPrice, maxP = targetPrice, maxVol = 0;
     for (const c of slice) {
@@ -497,17 +523,56 @@
       });
     }
 
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 220);
+
     if (chartMode === "candles") {
       slice.forEach((c, i) => {
+        const isLive = (i === slice.length - 1 && panOffset === 0);
+        const closeVal = isLive ? smoothPrice : c.close;
+        const highVal = isLive ? Math.max(c.high, smoothPrice) : c.high;
+        const lowVal = isLive ? Math.min(c.low, smoothPrice) : c.low;
+
         const cx = i * stepX + stepX / 2;
-        const col = c.close >= c.open ? "#10b981" : "#ef4444";
-        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.3;
-        ctx.beginPath(); ctx.moveTo(cx, yOf(c.high)); ctx.lineTo(cx, yOf(c.low)); ctx.stroke();
-        const yOpen = yOf(c.open), yClose = yOf(c.close), bw = Math.max(3, stepX * 0.62);
-        ctx.fillRect(cx - bw / 2, Math.min(yOpen, yClose), bw, Math.max(2, Math.abs(yClose - yOpen)));
+        const isBull = closeVal >= c.open;
+        const col = isBull ? "#10b981" : "#ef4444";
+
+        ctx.strokeStyle = col;
+        ctx.fillStyle = col;
+        ctx.lineWidth = isLive ? 1.8 : 1.3;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, yOf(highVal));
+        ctx.lineTo(cx, yOf(lowVal));
+        ctx.stroke();
+
+        const yOpen = yOf(c.open);
+        const yClose = yOf(closeVal);
+        const bw = Math.max(4, stepX * 0.66);
+
+        if (isLive) {
+          ctx.save();
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 10 + pulse * 6;
+          ctx.fillRect(cx - bw / 2, Math.min(yOpen, yClose), bw, Math.max(3, Math.abs(yClose - yOpen)));
+          ctx.restore();
+
+          const ly = yOf(closeVal);
+          ctx.strokeStyle = isBull ? "rgba(16,185,129,0.55)" : "rgba(239,68,68,0.55)";
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath(); ctx.moveTo(cx, ly); ctx.lineTo(plotW, ly); ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = col;
+          ctx.fillRect(plotW + 2, ly - 9, rightPad - 4, 18);
+          ctx.fillStyle = "#fff";
+          ctx.font = "800 10px -apple-system, sans-serif";
+          ctx.fillText(`$${Math.round(closeVal).toLocaleString()}`, plotW + 6, ly + 3.5);
+        } else {
+          ctx.fillRect(cx - bw / 2, Math.min(yOpen, yClose), bw, Math.max(2, Math.abs(yClose - yOpen)));
+        }
       });
     } else if (chartMode === "poly" && tickSlice.length > 1) {
-      const tStep = (plotW - 14) / Math.max(1, tickSlice.length - 1);
+      const tStep = (plotW - 16) / Math.max(1, tickSlice.length - 1);
       const pts = tickSlice.map((p, i) => ({ x: i * tStep, y: yOf(p) }));
 
       ctx.beginPath();
@@ -521,27 +586,27 @@
       ctx.lineTo(pts[0].x, topPad + plotH);
       ctx.closePath();
       const grad = ctx.createLinearGradient(0, topPad, 0, topPad + plotH);
-      grad.addColorStop(0, "rgba(245, 158, 11, 0.28)");
+      grad.addColorStop(0, "rgba(245, 158, 11, 0.30)");
       grad.addColorStop(1, "rgba(245, 158, 11, 0.0)");
       ctx.fillStyle = grad;
       ctx.fill();
 
-      ctx.fillStyle = "rgba(245, 158, 11, 0.3)";
-      ctx.beginPath(); ctx.arc(lastPt.x, lastPt.y, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgba(245, 158, 11, ${0.15 + pulse * 0.25})`;
+      ctx.beginPath(); ctx.arc(lastPt.x, lastPt.y, 7 + pulse * 6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#f59e0b";
-      ctx.beginPath(); ctx.arc(lastPt.x, lastPt.y, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(lastPt.x, lastPt.y, 4.4, 0, Math.PI * 2); ctx.fill();
     } else if (slice.length > 1) {
       ctx.beginPath();
       slice.forEach((c, i) => {
-        const x = i * stepX + stepX / 2, y = yOf(c.close);
+        const isLive = (i === slice.length - 1 && panOffset === 0);
+        const x = i * stepX + stepX / 2, y = yOf(isLive ? smoothPrice : c.close);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 2.2; ctx.stroke();
     }
-
-    const targetY = yOf(targetPrice);
+   const targetY = yOf(targetPrice);
     ctx.save();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.7)"; ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)"; ctx.lineWidth = 1.4; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(0, targetY); ctx.lineTo(plotW, targetY); ctx.stroke();
     ctx.setLineDash([]);
 
@@ -557,10 +622,15 @@
     ctx.restore();
   }
 
+  function animate() {
+    draw();
+    requestAnimationFrame(animate);
+  }
+
   document.querySelectorAll("[data-pair]").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("[data-pair]").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active"); pair = btn.dataset.pair; recentTrades = []; polyTicks = []; currentPrice = 0;
+      btn.classList.add("active"); pair = btn.dataset.pair; recentTrades = []; polyTicks = []; currentPrice = 0; smoothPrice = 0;
       loadCandles(); connectWS();
     });
   });
@@ -577,7 +647,7 @@
   document.querySelectorAll("[data-mode]").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("[data-mode]").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active"); chartMode = btn.dataset.mode; draw();
+      btn.classList.add("active"); chartMode = btn.dataset.mode;
     });
   });
 
@@ -586,18 +656,20 @@
     e.target.textContent = `Flow: ${showPressure ? "ON" : "OFF"}`;
     e.target.classList.toggle("on", showPressure);
     document.getElementById("pressureWrap").classList.toggle("visible", showPressure);
-    draw();
   });
 
   document.getElementById("toggleLines").addEventListener("click", (e) => {
     showLines = !showLines;
     e.target.textContent = `S/R: ${showLines ? "ON" : "OFF"}`;
     e.target.classList.toggle("on", showLines);
-    draw();
   });
 
   document.getElementById("liveBtn").addEventListener("click", () => {
-    panOffset = 0; visibleCount = 45; document.getElementById("liveBtn").style.display = "none"; draw();
+    panOffset = 0; visibleCount = 45; document.getElementById("liveBtn").style.display = "none";
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) { loadCandles(); connectWS(); }
   });
 
   const wrap = document.getElementById("chartWrap");
@@ -616,19 +688,16 @@
       const dx = e.touches[0].clientX - dragStartX;
       panOffset = Math.max(0, Math.min(candles.length - 10, dragStartOffset + dx * (visibleCount / wrap.clientWidth)));
       document.getElementById("liveBtn").style.display = panOffset > 1 ? "block" : "none";
-      draw();
     } else if (e.touches.length === 2) {
       const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
       visibleCount = Math.max(12, Math.min(130, Math.round(pinchStartCount * (pinchStartDist / Math.max(10, dist)))));
-      draw();
     }
   }, { passive: true });
 
   wrap.addEventListener("touchend", () => { isDragging = false; });
 
-  resize(); loadCandles(); connectWS();
+  resize(); loadCandles(); connectWS(); requestAnimationFrame(animate);
 })();
 </script>
 </body>
 </html>
-
