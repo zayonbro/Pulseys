@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="PulseBTC" />
+<title>PulseBTC / ETH</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #131822;
+    --border: #222a3a;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --purple: #8b5cf6;
+    --yellow: #facc15;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)) 12px;
+    gap: 8px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .pill-group {
+    display: flex;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn.active-btc { background: #f59e0b; color: #0b0e14; }
+  .btn.active-eth { background: var(--purple); color: #fff; }
+  .btn.active-tf { background: var(--blue); color: #fff; }
+  .btn-lines {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 7px 9px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-lines.on {
+    border-color: rgba(16, 185, 129, 0.5);
+    color: var(--green);
+    background: rgba(16, 185, 129, 0.12);
+  }
+  .banner {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .banner-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .price-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .coin-label {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--muted);
+  }
+  .live-price {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .live-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--green);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  .pred-line {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .above { color: var(--green); }
+  .below { color: var(--red); }
+  .bounce-tag {
+    color: var(--yellow);
+    font-weight: 700;
+  }
+  .chart-wrap {
+    flex: 1;
+    min-height: 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .status-msg {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .leg-long { color: var(--green); }
+  .leg-short { color: var(--red); }
+  .timer {
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  .timer span {
+    color: var(--muted);
+    font-weight: 600;
+    margin-right: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="pill-group">
+      <button id="btn-btc" class="btn active-btc" onclick="setCoin('BTC')">BTC</button>
+      <button id="btn-eth" class="btn" onclick="setCoin('ETH')">ETH</button>
+    </div>
+
+    <div class="pill-group">
+      <button id="tf-5" class="btn" onclick="setTF(5)">5m</button>
+      <button id="tf-15" class="btn active-tf" onclick="setTF(15)">15m</button>
+      <button id="tf-60" class="btn" onclick="setTF(60)">1h</button>
+      <button id="tf-1440" class="btn" onclick="setTF(1440)">24h</button>
+    </div>
+
+    <button id="btn-lines" class="btn-lines on" onclick="toggleLines()">Lines: ON</button>
+  </div>
+
+  <div class="banner">
+    <div class="banner-top">
+      <div class="price-wrap">
+        <span id="coin-label" class="coin-label">BTC/USD</span>
+        <span id="live-price" class="live-price">Loading...</span>
+      </div>
+      <div class="live-dot"><span class="dot"></span>LIVE</div>
+    </div>
+    <div id="pred-line" class="pred-line">Analyzing trend &amp; bounce levels...</div>
+  </div>
+
+  <div class="chart-wrap">
+    <canvas id="chart"></canvas>
+    <div id="status-msg" class="status-msg">Fetching live market candles...</div>
+  </div>
+
+  <div class="footer">
+    <div class="legend">
+      <span class="leg-long">▲ LONG</span>
+      <span class="leg-short">▼ SHORT</span>
+    </div>
+    <div class="timer"><span>Time Left:</span><strong id="countdown">--:--</strong></div>
+  </div>
+</div>
+<script>
+  const state = {
+    coin: 'BTC',
+    tf: 15,
+    showLines: true,
+    candles: [],
+    lastPrice: null
+  };
+
+  const PAIRS = {
+    BTC: { rest: 'XBTUSD', ws: 'XBT/USD' },
+    ETH: { rest: 'ETHUSD', ws: 'ETH/USD' }
+  };
+
+  const canvas = document.getElementById('chart');
+  const ctx = canvas.getContext('2d');
+  let ws = null;
+
+  function formatPrice(val) {
+    if (val == null || isNaN(val)) return '--';
+    return '$' + Number(val).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function setCoin(c) {
+    state.coin = c;
+    state.candles = [];
+    state.lastPrice = null;
+    document.getElementById('btn-btc').className = 'btn' + (c === 'BTC' ? ' active-btc' : '');
+    document.getElementById('btn-eth').className = 'btn' + (c === 'ETH' ? ' active-eth' : '');
+    document.getElementById('coin-label').textContent = c + '/USD';
+    document.getElementById('live-price').textContent = 'Loading...';
+    document.getElementById('status-msg').style.display = 'flex';
+    fetchCandles();
+    connectWS();
+  }
+
+  function setTF(tf) {
+    state.tf = tf;
+    [5, 15, 60, 1440].forEach(t => {
+      document.getElementById('tf-' + t).className = 'btn' + (t === tf ? ' active-tf' : '');
+    });
+    document.getElementById('status-msg').style.display = 'flex';
+    fetchCandles();
+  }
+
+  function toggleLines() {
+    state.showLines = !state.showLines;
+    const btn = document.getElementById('btn-lines');
+    btn.textContent = state.showLines ? 'Lines: ON' : 'Lines: OFF';
+    btn.className = 'btn-lines' + (state.showLines ? ' on' : '');
+    drawChart();
+  }
+
+  async function fetchCandles() {
+    try {
+      const pair = PAIRS[state.coin].rest;
+      const url = `https://kraken.com{pair}&interval=${state.tf}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.error && data.error.length) throw new Error(data.error[0]);
+
+      const key = Object.keys(data.result).find(k => k !== 'last');
+      const raw = data.result[key].slice(-55);
+      state.candles = raw.map(r => ({
+        time: Number(r[0]),
+        open: parseFloat(r[1]),
+        high: parseFloat(r[2]),
+        low: parseFloat(r[3]),
+        close: parseFloat(r[4])
+      }));
+
+      if (state.candles.length) {
+        const latest = state.candles[state.candles.length - 1].close;
+        if (!state.lastPrice) state.lastPrice = latest;
+        document.getElementById('live-price').textContent = formatPrice(state.lastPrice);
+        document.getElementById('status-msg').style.display = 'none';
+        updateAnalysis();
+        drawChart();
+      }
+    } catch (e) {
+      document.getElementById('status-msg').textContent = 'Reconnecting to live feed...';
+    }
+  }
+
+  function connectWS() {
+    if (ws) {
+      try { ws.close(); } catch (_) {}
+    }
+    ws = new WebSocket('wss://https://kraken.com');
+    ws.onopen = () => {
+      ws.send(JSON.stringify({
+        event: 'subscribe',
+        pair: [PAIRS[state.coin].ws],
+        subscription: { name: 'ticker' }
+      }));
+    };
+    ws.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (Array.isArray(msg) && msg[1] && msg[1].c) {
+          const price = parseFloat(msg[1].c[0]);
+          if (!isNaN(price)) {
+            state.lastPrice = price;
+            document.getElementById('live-price').textContent = formatPrice(price);
+            if (state.candles.length) {
+              const last = state.candles[state.candles.length - 1];
+              last.close = price;
+              if (price > last.high) last.high = price;
+              if (price < last.low) last.low = price;
+              updateAnalysis();
+              drawChart();
+            }
+          }
+        }
+      } catch (_) {}
+    };
+    ws.onclose = () => {
+      setTimeout(connectWS, 3000);
+    };
+  }
+
+  function computeIndicators(candles) {
+    const closes = candles.map(c => c.close);
+    const k = 2 / (9 + 1);
+    const ema = [];
+    closes.forEach((p, i) => {
+      if (i === 0) ema.push(p);
+      else ema.push(p * k + ema[i - 1] * (1 - k));
+    });
+
+    const lookback = candles.slice(-30);
+    const support = Math.min(...lookback.map(c => c.low));
+    const resistance = Math.max(...lookback.map(c => c.high));
+
+    const current = closes[closes.length - 1];
+    const lastEma = ema[ema.length - 1];
+    const prevEma = ema[ema.length - 2] || lastEma;
+    const slope = lastEma - prevEma;
+
+    const range = Math.max(resistance - support, current * 0.0015);
+    const bullish = current >= lastEma && slope >= 0;
+    const target = bullish
+      ? Math.min(resistance, current + range * 0.25)
+      : Math.max(support, current - range * 0.25);
+
+    const distSup = Math.abs(current - support) / range;
+    const distRes = Math.abs(resistance - current) / range;
+    let bounceStatus = bullish ? 'TREND UP' : 'TREND DOWN';
+    if (distSup <= 0.18) bounceStatus = 'SUPPORT BOUNCE';
+    else if (distRes <= 0.18) bounceStatus = 'RESISTANCE REJECTION';
+
+    return { ema, support, resistance, target, bullish, bounceStatus };
+  }
+
+  function updateAnalysis() {
+    if (state.candles.length < 5) return;
+    const { target, bullish, bounceStatus } = computeIndicators(state.candles);
+    const dirClass = bullish ? 'above' : 'below';
+    const dirWord = bullish ? 'ABOVE' : 'BELOW';
+    document.getElementById('pred-line').innerHTML =
+      `<span>${state.coin} PREDICTION:</span> ` +
+      `<span class="${dirClass}">${dirWord} ${formatPrice(target)}</span> ` +
+      `<span>•</span> <span class="bounce-tag">${bounceStatus}</span>`;
+  }
+
+  function drawChart() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const W = rect.width;
+    const H = rect.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const candles = state.candles;
+    if (!candles.length) return;
+
+    const { ema, support, resistance, target } = computeIndicators(candles);
+
+    const padTop = 34;
+    const padBottom = 32;
+    const padLeft = 10;
+    const padRight = 10;
+
+    let minP = Math.min(...candles.map(c => c.low), support, target);
+    let maxP = Math.max(...candles.map(c => c.high), resistance, target);
+    const padRange = (maxP - minP) * 0.12 || 1;
+    minP -= padRange;
+    maxP += padRange;
+
+    const yOf = (price) => padTop + ((maxP - price) / (maxP - minP)) * (H - padTop - padBottom);
+    const stepX = (W - padLeft - padRight) / candles.length;
+    const candleW = Math.max(3, stepX * 0.62);
+
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 4; i++) {
+      const gy = padTop + ((H - padTop - padBottom) / 5) * i;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, gy);
+      ctx.lineTo(W - padRight, gy);
+      ctx.stroke();
+    }
+
+    if (state.showLines) {
+      drawLevelLine(yOf(resistance), '#ef4444', `RESISTANCE ${formatPrice(resistance)}`, W, 'above');
+      drawLevelLine(yOf(target), '#3b82f6', `TARGET ${formatPrice(target)}`, W, 'above');
+      drawLevelLine(yOf(support), '#10b981', `SUPPORT BOUNCE ${formatPrice(support)}`, W, 'below');
+    }
+
+    candles.forEach((c, i) => {
+      const x = padLeft + i * stepX + stepX / 2;
+      const isUp = c.close >= c.open;
+      const color = isUp ? '#10b981' : '#ef4444';
+
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, yOf(c.high));
+      ctx.lineTo(x, yOf(c.low));
+      ctx.stroke();
+
+      const top = yOf(Math.max(c.open, c.close));
+      const bot = yOf(Math.min(c.open, c.close));
+      const bodyH = Math.max(2, bot - top);
+      ctx.fillStyle = color;
+      ctx.fillRect(x - candleW / 2, top, candleW, bodyH);
+
+      if (i > 0) {
+        const prev = candles[i - 1];
+        const crossedUp = prev.close <= ema[i - 1] && c.close > ema[i];
+        const crossedDown = prev.close >= ema[i - 1] && c.close < ema[i];
+
+        if (crossedUp) {
+          drawSignalBadge(x, yOf(c.low) + 14, '▲ LONG', '#10b981');
+        } else if (crossedDown) {
+          drawSignalBadge(x, yOf(c.high) - 8, '▼ SHORT', '#ef4444');
+        }
+      }
+    });
+
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ema.forEach((val, i) => {
+      const x = padLeft + i * stepX + stepX / 2;
+      const y = yOf(val);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  function drawLevelLine(y, color, label, W, pos) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(10, y);
+    ctx.lineTo(W - 10, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'right';
+    const textY = pos === 'below' ? y + 12 : y - 5;
+    ctx.fillText(label, W - 14, textY);
+    ctx.restore();
+  }
+
+  function drawSignalBadge(x, y, text, color) {
+    ctx.save();
+    ctx.font = '800 10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  function updateCountdown() {
+    const tfSec = state.tf * 60;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const rem = tfSec - (nowSec % tfSec);
+
+    const hrs = Math.floor(rem / 3600);
+    const mins = Math.floor((rem % 3600) / 60);
+    const secs = rem % 60;
+
+    const pad = (n) => String(n).padStart(2, '0');
+    const formatted = hrs > 0
+      ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+      : `${pad(mins)}:${pad(secs)}`;
+
+    document.getElementById('countdown').textContent = formatted;
+
+    if (rem === tfSec) {
+      fetchCandles();
+    }
+  }
+
+  window.addEventListener('resize', drawChart);
+  fetchCandles();
+  connectWS();
